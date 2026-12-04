@@ -5,7 +5,7 @@ namespace SunatBilling.Infrastructure.Pdf;
 // Reads which BMP characters a TrueType font draws, from its Windows Unicode cmap (format 4)
 internal static class TrueTypeCoverage
 {
-    // Null when the font has no such table, then nothing is filtered
+    // Null when the file has no such table
     public static HashSet<int>? Read(byte[] font)
     {
         var cmap = Table(font, "cmap"u8);

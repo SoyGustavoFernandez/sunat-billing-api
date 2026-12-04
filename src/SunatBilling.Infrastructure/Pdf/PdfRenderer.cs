@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using PdfSharp.Drawing;
 using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 
@@ -17,6 +18,32 @@ public sealed class PdfRenderer : IPdfRenderer
         lock (FontLock)
         {
             GlobalFontSettings.FontResolver ??= new SystemFontResolver(_options);
+        }
+    }
+
+    // Draws and embeds both faces, which is where a file PDFsharp cannot use fails
+    public static void CheckFonts(IOptions<PdfOptions> options)
+    {
+        // Loads the resolver, which refuses missing files and fonts without Spanish characters
+        _ = new PdfRenderer(options);
+        try
+        {
+            using var pdf = new PdfDocument();
+            using var type = new Typesetter();
+            using (var graphics = XGraphics.FromPdfPage(pdf.AddPage()))
+            {
+                Typesetter.Draw(graphics, "Representación impresa ñ ° S/ ©", type.Font(10), 0, 0, 500);
+                Typesetter.Draw(graphics, "BOLETA DE VENTA ELECTRÓNICA", type.Font(10, true), 0, 20, 500);
+            }
+
+            using var stream = new MemoryStream();
+            pdf.Save(stream, false);
+        }
+        catch (Exception ex)
+        {
+            var fonts = (SystemFontResolver)GlobalFontSettings.FontResolver!;
+            throw new InvalidOperationException(
+                $"Cannot draw with the fonts, check Pdf__RegularFontPath ('{fonts.RegularPath}') and Pdf__BoldFontPath ('{fonts.BoldPath}').", ex);
         }
     }
 

@@ -80,6 +80,8 @@ public static class DependencyInjection
                 WebhookHttpHandler.Create(isDevelopment && p.GetRequiredService<IOptions<WebhookOptions>>().Value.AllowInsecureTargets));
         services.AddSingleton<WebhookDispatcher>();
 
+        // First, so unusable fonts stop the start before any work is picked up
+        services.AddHostedService<PdfFontCheck>();
         services.AddHostedService<SubmissionWorker>();
         services.AddHostedService<WebhookDispatcherWorker>();
         services.AddHostedService<SecretReencryptionService>();

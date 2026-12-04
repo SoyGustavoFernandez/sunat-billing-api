@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" Version="7.2.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SunatBilling.Domain\SunatBilling.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SunatBilling.Application\SunatBilling.Application.csproj" />
+    <ProjectReference Include="..\..\src\SunatBilling.Infrastructure\SunatBilling.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\SunatBilling.WebApi\SunatBilling.WebApi.csproj" />
+  </ItemGroup>
+
+</Project>

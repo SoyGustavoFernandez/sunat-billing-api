@@ -1,0 +1,21 @@
+**/bin
+**/obj
+**/.vs
+.git
+.husky
+tests
+docs
+# Secrets and local material never enter the build context, at any depth
+local
+**/local
+**/.env
+**/.env.*
+**/*.env.local
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
+**/appsettings.Local.json
+**/*.log
+**/*.binlog
+**/publish

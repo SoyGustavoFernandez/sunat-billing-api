@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SunatBilling.Domain/SunatBilling.Domain.csproj" />
+    <Project Path="src/SunatBilling.Application/SunatBilling.Application.csproj" />
+    <Project Path="src/SunatBilling.Infrastructure/SunatBilling.Infrastructure.csproj" />
+    <Project Path="src/SunatBilling.WebApi/SunatBilling.WebApi.csproj" />
+    <Project Path="src/SunatBilling.DbUp/SunatBilling.DbUp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SunatBilling.UnitTests/SunatBilling.UnitTests.csproj" />
+    <Project Path="tests/SunatBilling.IntegrationTests/SunatBilling.IntegrationTests.csproj" />
+    <Project Path="tests/SunatBilling.ArchitectureTests/SunatBilling.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,60 @@
+{
+   "$schema": "https://alirezanet.github.io/Husky.Net/schema.json",
+   "tasks": [
+      {
+         "name": "detect-secrets",
+         "group": "pre-commit",
+         "command": "bash",
+         "args": [
+            ".husky/scripts/detect-secrets.sh"
+         ]
+      },
+      {
+         "name": "dotnet-format",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [
+            "format",
+            "SunatBilling.slnx",
+            "--include",
+            "${staged}"
+         ],
+         "include": [
+            "**/*.cs",
+            "**/*.csproj"
+         ]
+      },
+      {
+         "name": "re-stage",
+         "group": "pre-commit",
+         "command": "git",
+         "args": [
+            "add",
+            "${staged}"
+         ]
+      },
+      {
+         "name": "architecture-tests",
+         "group": "pre-commit",
+         "command": "dotnet",
+         "args": [
+            "test",
+            "tests/SunatBilling.ArchitectureTests/SunatBilling.ArchitectureTests.csproj",
+            "--configuration",
+            "Release"
+         ]
+      },
+      {
+         "name": "commit-message-validator",
+         "group": "commit-msg",
+         "command": "dotnet",
+         "args": [
+            "husky",
+            "exec",
+            ".husky/scripts/validate-commit-msg.csx",
+            "--args",
+            "${args}"
+         ]
+      }
+   ]
+}

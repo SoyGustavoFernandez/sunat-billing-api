@@ -60,6 +60,7 @@ public sealed class RegisterTenantCommandHandler(
             Urbanization = request.Address.Urbanization?.Trim(),
             AddressLine = request.Address.AddressLine.Trim(),
             EstablishmentCode = request.Address.EstablishmentCode ?? "0000",
+            ConsultationUrl = request.ConsultationUrl,
             CreatedAt = now,
             UpdatedAt = now
         });

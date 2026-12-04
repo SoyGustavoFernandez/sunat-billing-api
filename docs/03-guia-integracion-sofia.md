@@ -84,7 +84,7 @@ Esto no lo resuelve la guía. Decídelo antes de facturar de verdad.
 | **Motivos de devolución** | El validador acepta 2 caracteres cualesquiera. Limítalo al catálogo 09 que admite la API: `01, 02, 03, 05, 06, 07, 08, 09, 10` (la web hoy ofrece `06` y `07`). La API admite además `13` (cuotas), que usa `paymentTerms` en lugar de líneas |
 | **Nota de crédito por anulación fuera de plazo** | Pasado el plazo de baja hay que emitir una nota con motivo `01`; SOFIA no tiene ese flujo |
 | **Datos fiscales del emisor** | `Empresa` solo tiene nombre y RUC (validado por longitud, no por dígito verificador). Para registrar el tenant faltan razón social, ubigeo, departamento, provincia, distrito y dirección fiscal |
-| **Código de establecimiento por sucursal** | `Sucursal` no lo tiene, así que todo sale con el del tenant. Agrégalo y envía `establishmentCode` |
+| **Código de establecimiento por sucursal** | `Sucursal` no lo tiene, así que todo sale con el del tenant. Agrega el campo (`0000` solo para el local del domicilio fiscal; `0001`, `0002`... para los anexos declarados a SUNAT) y envíalo en `branch.establishmentCode`. Con `0000` la API solo admite la dirección fiscal registrada (400 `Document.Branch.EstablishmentCode.NotFiscalAddress`), así que envía la línea fiscal exacta u omite `branch.address`; sin código y con otra dirección emite en `0000` y avisa en `warnings` |
 | **Código de producto SUNAT** | No existe; revisa su obligatoriedad desde 2027 (`lines[].sunatProductCode`) |
 | **Pantalla de seguimiento** | No hay dónde ver `Fallido` o `Rechazado`, reintentar, ni descargar el PDF. SOFIA debe actuar de intermediario: la web no puede llevar la API key |
 | **Datos impresos** | El ticket actual no tiene hash ni QR. Imprime el PDF de la API (`a4`, `ticket80` o `ticket58`, sección 6.3) o usa `digestValue` y `qrContent` en el tuyo |
@@ -98,7 +98,8 @@ Cada empresa de SOFIA es un tenant de la API, identificado por su RUC.
 1. `POST /api/v1/tenants` con `X-Platform-Key`, datos fiscales, usuario SOL y PFX (el certificado debe declarar el RUC que registras). La clave de plataforma **no** se configura en SOFIA, y SOFIA no almacena certificados ni claves SOL.
 2. Cifra la `apiKey` devuelta (se muestra una sola vez) y guárdala en `SUNAT_Configuracion`.
 3. Opcional: `POST /api/v1/webhooks` con la URL `https://<sofia>/api/v1/webhooks/sunat/{empresaId}`; cifra y guarda el `secret`.
-4. Fija `DesdeUtc` con la fecha de arranque. Los comprobantes anteriores no se envían: los vencidos serían rechazados con `Document.IssueDate.Invalid` (3 días para factura, 7 para boleta).
+4. Opcional: `PUT /api/v1/tenants/me/consultation-url` con `{ "consultationUrl": "https://..." }` (o `consultationUrl` en el paso 1) para que el pie del PDF muestre la página de consulta de la empresa. Solo `https` fuera de `Development`.
+5. Fija `DesdeUtc` con la fecha de arranque. Los comprobantes anteriores no se envían: los vencidos serían rechazados con `Document.IssueDate.Invalid` (3 días para factura, 7 para boleta).
 
 **Global**, en `appsettings.json` o variables de entorno:
 
@@ -341,11 +342,11 @@ public sealed record ComprobanteRequest(
     ClienteRequest? Customer,
     IReadOnlyList<LineaRequest> Lines)
 {
-    // Only printed on the PDF, notes inherit it from the affected document
+    // Printed on the PDF and its code goes to the XML, notes inherit it from the affected document
     public SucursalRequest? Branch { get; init; }
 }
 
-public sealed record SucursalRequest(string Name, string? Address);
+public sealed record SucursalRequest(string Name, string? Address, string? EstablishmentCode = null);
 
 public sealed record NotaRequest(
     string ExternalId,
@@ -381,13 +382,17 @@ public sealed record DocumentoResponse(
     string DigestValue,
     SunatRespuesta? Sunat,
     ErrorRespuesta? Error,
-    EnlacesRespuesta Links);
+    EnlacesRespuesta Links,
+    IReadOnlyList<AvisoRespuesta>? Warnings = null);
 
 public sealed record TotalesResponse(decimal TaxableAmount, decimal ExemptAmount, decimal IgvAmount, decimal TotalAmount);
 
 public sealed record SunatRespuesta(string? ResponseCode, string? Description);
 
 public sealed record ErrorRespuesta(string Code, string Message);
+
+// Advice of the API on an accepted request, only the issue operations send it
+public sealed record AvisoRespuesta(string Code, string Message);
 
 public sealed record EnlacesRespuesta(string Self, string Xml, string? Cdr, string Pdf);
 
@@ -627,7 +632,11 @@ public sealed class SunatPayloadBuilder(ApplicationDbContext db)
     {
         var sucursal = await DeEmpresa<Sucursal>(empresaId).SingleAsync(s => s.Id == sucursalId, ct);
         var direccion = SunatTexto.Linea(sucursal.Direccion_Fisica, 200);
-        return new(SunatTexto.Linea(sucursal.Nombre, 100, "PRINCIPAL"), direccion.Length == 0 ? null : direccion);
+        // Replace null with the stored code once Sucursal has it
+        var codigo = (string?)null;
+        // 0000 accepts nothing but the exact fiscal line, without a code the address is accepted with a warning
+        var omitir = codigo == "0000" || direccion.Length == 0;
+        return new(SunatTexto.Linea(sucursal.Nombre, 100, "PRINCIPAL"), omitir ? null : direccion, codigo);
     }
 
     // Background work has no tenant, so the filter is replaced by an explicit company condition
@@ -875,6 +884,11 @@ public sealed class SunatEnvioProcessor(
             _ => (EstadoEnvioSunat.EnProceso, EstadoComprobanteSunat.NoEnviado)
         };
 
+        foreach (var aviso in doc.Warnings ?? [])
+        {
+            logger.LogWarning("Comprobante {ComprobanteId} answered with {Code}", comprobante.Id, aviso.Code);
+        }
+
         envio.Registrar(estado, doc.Id, doc.Error?.Code ?? doc.Sunat?.ResponseCode);
         comprobante.RegistrarRespuestaSunat(
             doc.DigestValue, estadoSofia, doc.Links.Xml, doc.Links.Cdr,
@@ -1114,7 +1128,8 @@ Detalles:
 | `number` | `SunatComprobanteEmitido.NumeroCorrelativo` | |
 | `issueDate`, `issueTime` | `SunatComprobanteEmitido.FechaEmision` | De UTC a hora de Lima |
 | `currency` | fijo `PEN` | |
-| `branch.name`, `branch.address` | `Sucursal.Nombre`, `Sucursal.Direccion_Fisica` | La de `Venta.SucursalId`. Opcional, solo para imprimir |
+| `branch.name`, `branch.address` | `Sucursal.Nombre`, `Sucursal.Direccion_Fisica` | La de `Venta.SucursalId`. Opcional, solo para imprimir. Omite la dirección solo si el código es `0000`; sin código se envía, se emite en `0000` y llega un aviso en `warnings` |
+| `branch.establishmentCode` | Campo nuevo en `Sucursal` | 4 dígitos; va en el XML y el PDF. Sin él se usa el del tenant. `0000` solo con la dirección fiscal exacta o sin dirección. Una nota de un anexo con otra dirección exige el código (`Document.Branch.EstablishmentCode.Required`). Una vez enviado el comprobante, reintenta con el mismo cuerpo guardado |
 | `pricesIncludeIgv` | fijo `true` | El total coincide con lo cobrado |
 | `customer.documentType` | `TipoDocIdentidadCliente` | Catálogo 06 |
 | `customer.documentNumber` | `NumeroIdentidadCliente` | `00000000` en boleta: se omite `customer` |

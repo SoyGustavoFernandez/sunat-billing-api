@@ -42,12 +42,17 @@ public sealed class IssueInvoiceCommandValidator : AbstractValidator<IssueInvoic
             .WithErrorCode("Document.PaymentTerms.Invalid");
 
         RuleFor(x => x.Branch!).SetValidator(new BranchRequestValidator()).When(x => x.Branch is not null);
+        RuleFor(x => x.Branch).Must(SameEstablishment).WithErrorCode("Document.Branch.EstablishmentCode.Mismatch");
 
         RuleFor(x => x.Lines).NotEmpty().WithErrorCode("Document.Lines.Empty");
         RuleFor(x => x.Lines).Must(l => l is null || l.Count <= 500).WithErrorCode("Document.Lines.TooMany");
         RuleFor(x => x.Lines).Must(LineRequestValidator.FitsTotals).WithErrorCode("Document.Total.TooLarge");
         RuleForEach(x => x.Lines).NotNull().WithErrorCode("Document.Lines.Empty").SetValidator(new LineRequestValidator());
     }
+
+    // Both places may carry the code, but never two different ones
+    private static bool SameEstablishment(IssueInvoiceCommand command, BranchRequest? branch) =>
+        branch?.EstablishmentCode is null || command.EstablishmentCode is null || branch.EstablishmentCode == command.EstablishmentCode;
 
     // A rate only makes sense for a foreign currency, the cap keeps the product inside decimal
     private static bool IsValidExchangeRate(IssueInvoiceCommand command, decimal? rate) =>

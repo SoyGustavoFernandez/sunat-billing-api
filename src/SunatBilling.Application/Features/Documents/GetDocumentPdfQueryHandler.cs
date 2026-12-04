@@ -24,7 +24,8 @@ public sealed class GetDocumentPdfQueryHandler(
         }
 
         var tenantId = tenantContext.TenantId;
-        var issuer = Issuer.From(await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, cancellationToken));
+        var tenant = await db.Tenants.AsNoTracking().SingleAsync(t => t.Id == tenantId, cancellationToken);
+        var issuer = Issuer.From(tenant);
         var content = Json.Deserialize<DocumentContent>(document.PayloadJson);
         var qr = QrContent.Build(issuer.Ruc, content, document.DigestValue);
         // Rejected, voided and expired documents are final, the rest may still be or become valid
@@ -41,7 +42,7 @@ public sealed class GetDocumentPdfQueryHandler(
             _ => ("PENDIENTE DE VALIDACIÓN", Unconfirmed)
         };
         var printable = new PrintableDocument(
-            content, issuer, document.DigestValue, qr, mark, !sunatOptions.Value.IsProductionEndpoint, detail);
+            content, issuer, document.DigestValue, qr, mark, !sunatOptions.Value.IsProductionEndpoint, detail, tenant.ConsultationUrl);
         var name = SunatFileNames.Document(issuer.Ruc, content.DocumentType, content.Series, content.Number) + ".pdf";
         return new FileDownload(name, "application/pdf", pdf.Render(printable, format));
     }

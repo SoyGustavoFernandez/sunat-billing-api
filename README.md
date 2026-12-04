@@ -100,9 +100,9 @@ La aplicación valida la configuración al arrancar y no inicia si falta un secr
 | `ForwardedHeaders__KnownNetworks__N` | vacío | no | Redes (CIDR) del proxy o ingress cuyo `X-Forwarded-For` es confiable. Fuera de `Development` la API no arranca sin al menos una, salvo con `NoProxy` |
 | `ForwardedHeaders__NoProxy` | `false` | no | Declara que los clientes se conectan directamente, sin proxy delante |
 | `Certificate__RequireRucMatch` | `true` | no | Exige que el certificado declare el RUC del tenant (`OU`, `serialNumber` u `organizationIdentifier`) |
-| `Pdf__RegularFontPath`, `Pdf__BoldFontPath` | fuentes del sistema | no | Fuentes TrueType alternativas |
-| `Pdf__ConsultationUrl` | vacío | no | URL `http(s)` (máximo 200) de tu página de consulta, impresa en el PDF. Sin ella se indica que pidas el XML al emisor |
-| `Pdf__Tenants__<RUC>__ConsultationUrl` | vacío | no | La misma URL para un emisor concreto; tiene prioridad sobre la global |
+| `Pdf__RegularFontPath`, `Pdf__BoldFontPath` | fuentes del sistema | no | Fuentes TrueType alternativas. La API no arranca si la ruta no existe, no se puede leer, no es TrueType o le faltan caracteres del español |
+| `Pdf__ConsultationUrl` | vacío | no | URL de respaldo de la página de consulta para los tenants que no guardaron la suya. `https` (`http` solo en `Development`), máximo 200. Sin ninguna, el PDF indica que pidas el XML al emisor |
+| `Pdf__Tenants__<RUC>__ConsultationUrl` | vacío | no | Respaldo para un emisor concreto; tiene prioridad sobre la global, pero no sobre la que guardó el tenant |
 | `Swagger__Enabled` | `false` | no | Publica Swagger fuera de `Development` |
 | `KeyVault__Uri` | vacío | no | Carga secretos desde Azure Key Vault |
 | `ASPNETCORE_ENVIRONMENT` | `Production` | no | `Development` habilita http y Swagger |
@@ -219,6 +219,7 @@ Tienes todas las llamadas listas en:
 |---|---|
 | `POST /api/v1/tenants` | `X-Platform-Key` |
 | `GET` y `PUT /api/v1/tenants/me/certificate` (el `GET` informa el vencimiento), `PUT /api/v1/tenants/me/credentials` | tenant |
+| `GET`, `PUT` y `DELETE /api/v1/tenants/me/consultation-url` | tenant |
 | `POST /api/v1/tenants/me/api-keys/rotate`, `POST /api/v1/auth/token` | `X-Api-Key` (no JWT) |
 | `POST /api/v1/documents/invoices` (facturas y boletas), `/credit-notes`, `/debit-notes` | tenant |
 | `POST /api/v1/documents/voided`, `GET /api/v1/documents/voided/{id}` | tenant |
@@ -240,7 +241,11 @@ Tienes todas las llamadas listas en:
 - Un comprobante que no está `Accepted` lleva un aviso visible (`RECHAZADO`, `ANULADO`, `ANULACIÓN EN TRÁMITE`, `NO VALIDADO POR SUNAT` o `PENDIENTE DE VALIDACIÓN`), y en A4 además una marca de agua. Solo `Rejected`, `Voided` y `Error` por plazo vencido se declaran sin validez tributaria: una anulación en trámite sigue vigente mientras SUNAT no la acepte.
 - El precio unitario se imprime con hasta 10 decimales, como en el XML. Las notas no imprimen descuento por línea: llevan el precio neto, igual que su XML. El total "Descuentos (inc. IGV)" es informativo.
 - Mientras `Sunat__BillServiceUrl` no apunte al host de producción de SUNAT (`e-factura.sunat.gob.pe`), cada PDF dice que es de pruebas y no tiene valor tributario.
-- Datos opcionales al emitir: `issueTime` (por defecto, la hora de Lima) y `branch` (`name` hasta 100 y `address` hasta 200, solo para imprimir; no va en el XML). Sin `branch` se imprime el código de establecimiento. Las notas heredan la sucursal del comprobante afectado.
+- Datos opcionales al emitir: `issueTime` (por defecto, la hora de Lima) y `branch` (`name` hasta 100, `address` hasta 200 y `establishmentCode` de 4 dígitos). El nombre y la dirección solo se imprimen; el código va además en `cbc:AddressTypeCode` del XML. Sin `branch` se imprime el código de establecimiento. Las notas heredan la sucursal y el código del comprobante afectado.
+- **Establecimientos:** `0000` es el domicilio fiscal; usa `0001`, `0002`, etc. (los que declaraste a SUNAT) en las sucursales anexas. El XML conserva la dirección fiscal y cambia solo el código. Declarar `0000` (en `branch` o en `establishmentCode`) con otra dirección responde 400. Sin código, la emisión se acepta en `0000` y la respuesta avisa en `warnings` (`Document.Branch.EstablishmentCode.Missing`). Una nota de un anexo con otra dirección exige `branch.establishmentCode`.
+- **Página de consulta:** guarda la tuya con `PUT /api/v1/tenants/me/consultation-url` (`{ "consultationUrl": "https://..." }`) o al registrar el tenant; aparece al pie del PDF en los tres formatos y se quita con `DELETE`. Exige `https` salvo en `Development`.
+
+> **Al actualizar:** una `Pdf__ConsultationUrl` con `http` o con caracteres no ASCII ahora detiene el arranque fuera de `Development`.
 - Solo en un comprobante enorme (más de 5 metros de rollo) el ticket pasa a una segunda página, porque los visores de PDF no admiten páginas más altas.
 
 El número se escribe siempre igual, `F001-1`, sin ceros a la izquierda: en `fullNumber`, el XML, los nombres de archivo, el QR y el PDF. Para cambiar las cuotas de una factura al crédito, emite una nota de crédito con motivo `13` y `paymentTerms`, sin líneas. Envía el JSON en UTF-8. Los textos son de una sola línea: un salto de línea, un tabulador o un nombre de cliente de menos de 3 caracteres responden 400 sin consumir número (mínimos y máximos en [docs/02-diseno.md](docs/02-diseno.md), §0).

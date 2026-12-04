@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Options;
 using SunatBilling.Application.Abstractions;
+using SunatBilling.Application.Options;
 using SunatBilling.Domain.Documents;
 using SunatBilling.Domain.Enums;
 using SunatBilling.Domain.Taxes;
@@ -11,6 +13,9 @@ internal static class TestData
 {
     public static readonly Issuer Issuer = new(
         "20000000001", "EMPRESA DE PRUEBA S.A.C.", "BOTICA DE PRUEBA", "150101", "LIMA", "LIMA", "LIMA", null, "AV. DE PRUEBA 123");
+
+    public static IOptions<ConsultationUrlOptions> UrlPolicy(bool allowHttp = false) =>
+        Options.Create(new ConsultationUrlOptions { AllowHttp = allowHttp });
 
     public static DocumentContent Content(string documentType = "01")
     {

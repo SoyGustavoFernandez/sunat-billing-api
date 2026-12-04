@@ -14,14 +14,17 @@ public static class ApiExamples
             {"ruc":"20601234565","legalName":"BOTICA EJEMPLO S.A.C.","tradeName":"Botica Ejemplo",
              "address":{"ubigeo":"150101","department":"LIMA","province":"LIMA","district":"LIMA","addressLine":"AV. EJEMPLO 123","establishmentCode":"0000"},
              "sol":{"user":"MODDATOS","password":"moddatos"},
-             "certificate":{"pfxBase64":"BASE64_DEL_PFX","password":"CLAVE_DEL_PFX"}}
+             "certificate":{"pfxBase64":"BASE64_DEL_PFX","password":"CLAVE_DEL_PFX"},
+             "consultationUrl":"https://botica.ejemplo.com/consulta"}
             """,
+        [typeof(UpdateConsultationUrlCommand)] = /*lang=json,strict*/ """{"consultationUrl":"https://botica.ejemplo.com/consulta"}""",
         [typeof(UpdateCertificateCommand)] = /*lang=json,strict*/ """{"pfxBase64":"BASE64_DEL_PFX","password":"CLAVE_DEL_PFX"}""",
         [typeof(UpdateCredentialsCommand)] = /*lang=json,strict*/ """{"user":"MODDATOS","password":"moddatos"}""",
         [typeof(IssueInvoiceCommand)] = /*lang=json,strict*/ """
             {"externalId":"venta-001","documentType":"01","series":"F001","issueDate":"2026-12-04","currency":"PEN","pricesIncludeIgv":true,
              "customer":{"documentType":"6","documentNumber":"20123456786","name":"CLIENTE EJEMPLO S.A."},
              "paymentTerms":{"type":"cash"},
+             "branch":{"name":"Sucursal Miraflores","address":"AV. LARCO 500, MIRAFLORES","establishmentCode":"0001"},
              "lines":[{"code":"MED-001","description":"PARACETAMOL 500 MG TABLETA","unitCode":"NIU","quantity":10,"unitPrice":0.5,"taxType":"taxed"}]}
             """,
         [typeof(IssueCreditNoteCommand)] = /*lang=json,strict*/ """
@@ -42,6 +45,7 @@ public static class ApiExamples
 
     public static readonly IReadOnlyDictionary<Type, string> Responses = new Dictionary<Type, string>
     {
+        [typeof(ConsultationUrlDto)] = /*lang=json,strict*/ """{"consultationUrl":"https://botica.ejemplo.com/consulta"}""",
         [typeof(DocumentDto)] = /*lang=json,strict*/ """
             {"id":"0193c9b4-1a2b-7d33-8e44-5f6a7b8c9d01","externalId":"venta-001","documentType":"01","series":"F001","number":1,
              "fullNumber":"F001-1","issueDate":"2026-12-04","currency":"PEN","status":"Accepted",

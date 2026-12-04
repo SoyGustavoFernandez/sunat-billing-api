@@ -43,8 +43,16 @@ Alcance: comprobantes 01, 03, 07 y 08, anulación (Comunicación de Baja y Resum
 | OpenAPI | Seguridad declarada por operación, ejemplos de petición, respuesta y error, y enum de `format` |
 | Formatos de impresión | `GET /documents/{id}/pdf?format=a4\|ticket80\|ticket58` (por defecto `a4`, sin distinguir mayúsculas); otro valor responde 400 `Document.Pdf.Format.Invalid`. El nombre del archivo no cambia con el formato |
 | Maquetación | Propia sobre PDFsharp (MIT), sin MigraDoc: mide y parte cada texto, también las palabras sin espacios. A4: emisor y recuadro en la cabecera de cada página, cabecera de tabla repetida y totales, QR y leyendas en un bloque que no se corta. Ticket: página continua (80/72 mm y 58/48 mm), solo negro, QR de 5 o 4 puntos por módulo a 203 dpi; pasa de página solo al superar 14400 puntos |
-| Datos impresos | `branch` opcional (`name`, `address`) en facturas, boletas y notas; se guarda en `PayloadJson`, no va en el XML y se omite del hash si no se envía, así que las repeticiones anteriores siguen respondiendo 200. Las notas heredan la del afectado. La hora es `issueTime` |
-| Consulta impresa | `Pdf__ConsultationUrl` o `Pdf__Tenants__<RUC>__ConsultationUrl`; sin URL se indica que se pida el XML al emisor. Nunca se imprime una URL de SUNAT |
+| Datos impresos | `branch` opcional (`name`, `address`, `establishmentCode`) en facturas, boletas y notas; se guarda en `PayloadJson` y se omite del hash lo que no se envía, así que las repeticiones anteriores siguen respondiendo 200. `name` y `address` solo se imprimen. Las notas heredan la del afectado. La hora es `issueTime` |
+| Establecimiento | `0000` es el domicilio fiscal; los anexos usan el código que declaraste a SUNAT (`0001`, `0002`...). Va en `cbc:AddressTypeCode` de factura, boleta y notas, y en el PDF. Factura y boleta: `branch.establishmentCode`, si falta `establishmentCode`, si falta el del tenant; si envías ambos y difieren, 400 `Document.Branch.EstablishmentCode.Mismatch`. Notas: `branch.establishmentCode`, si falta el del comprobante afectado. La comunicación de baja y el resumen diario no llevan este código |
+| Dirección en el XML | En un anexo, `cac:RegistrationAddress` sigue llevando el domicilio fiscal del tenant (ubigeo y dirección) y solo cambia `cbc:AddressTypeCode`; la dirección del anexo se imprime en el PDF. `01-especificacion-sunat.md` no precisa qué dirección corresponde a un anexo (**SIN VERIFICAR** con tu asesor tributario) |
+| `0000` con otra dirección | `branch.establishmentCode = "0000"`, o `establishmentCode = "0000"` en factura y boleta, con una `branch.address` distinta de la fiscal responde 400 `Document.Branch.EstablishmentCode.NotFiscalAddress` (solo se salta si es la repetición exacta del comprobante vigente de ese `externalId`; la misma regla vale para `Document.Branch.EstablishmentCode.Required`). Se acepta la línea fiscal, sola o seguida de urbanización, distrito, provincia o departamento, sin distinguir mayúsculas, tildes ni puntuación. Sin código declarado se acepta, para no romper integraciones anteriores, y sale con el código por defecto |
+| Aviso de establecimiento | Si el comprobante queda en `0000` con una `branch.address` distinta de la fiscal, la respuesta de emisión (201, 202 y 200 de repetición) lleva `warnings: [{ "code": "Document.Branch.EstablishmentCode.Missing", "message": "..." }]`. Es un aviso de la API, aparte de las observaciones de SUNAT (`sunat.notes`); no aparece en `GET /documents/{id}` ni en webhooks, y sin avisos el campo se omite. El log solo lleva los identificadores |
+| Nota con otra dirección | Una nota con `branch.address`, sin código, sobre un comprobante de un anexo (distinto de `0000`) debe repetir la dirección de la sucursal afectada; si es otra, o el afectado no tenía dirección, responde 400 `Document.Branch.EstablishmentCode.Required`. Con solo `name`, o con la misma dirección, hereda el código |
+| Reintentos y código | El código forma parte del contenido: reintenta con el mismo cuerpo. Mismo `externalId` con otro código responde 409 `Document.ExternalId.Conflict` (salvo en `Rejected` o `Error`, con las reglas de siempre) |
+| Consulta impresa | Cada tenant guarda su `consultationUrl` (opcional en el registro; `GET`, `PUT` y `DELETE /tenants/me/consultation-url`). Tiene prioridad sobre `Pdf__Tenants__<RUC>__ConsultationUrl` y `Pdf__ConsultationUrl`; sin ninguna se indica que se pida el XML al emisor. El PDF se genera al vuelo, así que un cambio también afecta a los comprobantes ya emitidos. Nunca se imprime una URL de SUNAT |
+| Actualización | Una `Pdf__ConsultationUrl` (global o por RUC) con `http`, caracteres no ASCII, espacios, usuario o más de 200 caracteres detiene el arranque; `http` solo se admite en `Development`. Corrígela antes de desplegar |
+| Reglas de la URL | Absoluta, `https` (`http` solo si el ambiente es `Development`; `QA` y `Production` exigen `https`), hasta 200 caracteres ASCII imprimibles, sin espacios, saltos de línea, controles, barra invertida ni usuario o contraseña; codifica lo demás con `%XX` o punycode. 400 `Tenant.ConsultationUrl.Invalid`. La misma regla se aplica al arrancar a las URL de configuración |
 | Avisos impresos | Todo estado distinto de `Accepted` se anuncia en el PDF (en ticket, recuadro arriba y abajo). Si `Sunat__BillServiceUrl` no es el host `e-factura.sunat.gob.pe`, se avisa que no tiene valor tributario |
 | Descuentos impresos | El total "Descuentos (inc. IGV)" suma los descuentos de línea en la misma base que la columna y es informativo. Las notas imprimen el precio neto sin descuento, como su XML |
 | Precio y avisos impresos | Precio unitario con hasta 10 decimales. Solo `Rejected`, `Voided` y `Error` con `ErrorCategory = Expired` (definitivo) dicen "sin validez tributaria"; `Voiding` dice que sigue vigente mientras SUNAT no acepte la anulación |
@@ -197,6 +205,7 @@ Convenciones: PK `uniqueidentifier` generada en la aplicación (`Guid.CreateVers
 | Urbanization | nvarchar(60) | null |
 | AddressLine | nvarchar(200) | not null |
 | EstablishmentCode | char(4) | default `'0000'` |
+| ConsultationUrl | nvarchar(200) | null |
 | IsActive | bit | default 1 |
 | CreatedAt, UpdatedAt | datetime2(3) | |
 
@@ -521,6 +530,7 @@ Base `/api/v1`. JSON `camelCase`, fechas `yyyy-MM-dd`, instantes ISO 8601 UTC, i
 | `POST /tenants` | `X-Platform-Key` |
 | `GET /tenants/me/certificate`, `PUT /tenants/me/certificate` | tenant |
 | `PUT /tenants/me/credentials` | tenant |
+| `GET`, `PUT`, `DELETE /tenants/me/consultation-url` | tenant |
 | `POST /tenants/me/api-keys/rotate` | `X-Api-Key` (no JWT) |
 | `POST /auth/token` | `X-Api-Key` |
 | `POST /documents/invoices` | tenant |
@@ -551,7 +561,8 @@ Base `/api/v1`. JSON `camelCase`, fechas `yyyy-MM-dd`, instantes ISO 8601 UTC, i
     "establishmentCode": "0000"
   },
   "sol": { "user": "MODDATOS", "password": "<clave-sol>" },
-  "certificate": { "pfxBase64": "MIIKcQIBAzCC...", "password": "<clave-pfx>" }
+  "certificate": { "pfxBase64": "MIIKcQIBAzCC...", "password": "<clave-pfx>" },
+  "consultationUrl": "https://botica.ejemplo.com/consulta"
 }
 ```
 
@@ -605,6 +616,14 @@ Errores: 400, 401 `Auth.PlatformKey.Invalid`, 409 `Tenant.Ruc.Duplicated`, 413, 
 { "apiKey": "<nueva-api-key>", "previousKeyExpiresAt": "2026-12-04T15:00:00Z" }
 ```
 
+`GET /api/v1/tenants/me/consultation-url`: `200 OK` con la URL guardada por el tenant que llama, o `null` si usa la configuración o el texto por defecto.
+
+```json
+{ "consultationUrl": "https://botica.ejemplo.com/consulta" }
+```
+
+`PUT /api/v1/tenants/me/consultation-url` recibe y devuelve ese mismo objeto (`200 OK`); 400 `Tenant.ConsultationUrl.Invalid`. `DELETE` la quita (`204 No Content`, también si no había). Reglas en §0.
+
 ### 4.3 Token: `POST /api/v1/auth/token`
 
 Sin cuerpo, con `X-Api-Key`. `200 OK`:
@@ -626,7 +645,7 @@ Errores: 401 `Auth.ApiKey.Invalid`, 429.
 | `issueDate` | sí | no futura (hora de Lima) y dentro del plazo de envío |
 | `issueTime` | no | `HH:mm:ss`; por defecto la hora actual de Lima |
 | `currency` | no | `PEN` (defecto) o `USD` |
-| `establishmentCode` | no | 4 dígitos; por defecto el del tenant (sucursales) |
+| `establishmentCode` | no | 4 dígitos; por defecto el del tenant. Equivale a `branch.establishmentCode` |
 | `pricesIncludeIgv` | sí | booleano |
 | `customer` | 01 sí | en 01, `documentType` = `6`. En 03 es opcional bajo el monto que exige identificación (doc 01); si falta, la API pone "CLIENTES VARIOS" |
 | `customer.documentType` | | `-`, `0`, `1`, `4`, `6`, `7` (mismos códigos que SOFIA) |
@@ -641,7 +660,7 @@ Errores: 401 `Auth.ApiKey.Invalid`, 429.
 | `lines[].taxType` | no | `taxed` (defecto), `exempt`, `unaffected`, `free` |
 | `lines[].affectationCode` | no | solo `free`: 11-16, 21, 31-36 (defecto 15) |
 | `lines[].sunatProductCode` | no | 8 dígitos (UNSPSC) |
-| `branch` | no | `{ "name", "address" }`; `name` obligatorio (máx. 100), `address` máx. 200. Solo se imprime. También en notas |
+| `branch` | no | `{ "name", "address", "establishmentCode" }`; `name` obligatorio (máx. 100), `address` máx. 200, `establishmentCode` 4 dígitos (`0001`, `0002`... para anexos). El nombre y la dirección se imprimen; el código va además en el XML. También en notas |
 
 ```json
 {
@@ -710,6 +729,8 @@ Para crédito: `{ "type": "credit", "installments": [ { "amount": 25.00, "dueDat
 ```
 
 El contenido exacto de `qrContent` lo define el documento 01.
+
+Las respuestas de emisión pueden añadir `warnings` (lista de `{ "code", "message" }`), descrito en §0.
 
 | HTTP | Cuándo |
 |---|---|
@@ -977,7 +998,7 @@ En `void.rejected`, `data` lleva `voidBatchId`, `externalId`, `status` y `sunatC
 
 | HTTP | `code` |
 |---|---|
-| 400 | `Request.Validation`, `Request.Invalid` (JSON ilegible), `Tenant.Ruc.Invalid`, `Tenant.Certificate.RucMismatch`, `Document.ExchangeRate.Invalid`, `Tenant.Certificate.Invalid`, `Tenant.Certificate.WrongPassword`, `Tenant.Certificate.Expired`, `Document.Series.Invalid`, `Document.IssueDate.Invalid`, `Document.Customer.Required`, `Document.Customer.DocumentType.Invalid`, `Document.Customer.DocumentNumber.Invalid`, `Document.Lines.Empty`, `Document.Lines.TooMany`, `Document.Line.Quantity.NotPositive`, `Document.Line.UnitPrice.NotPositive`, `Document.Line.Discount.Invalid`, `Document.Line.Amount.NotPositive`, `Document.Total.TooLarge`, `Document.PaymentTerms.Invalid`, `Document.PaymentTerms.NotAllowed`, `Document.Lines.NotAllowed`, `Document.PricesIncludeIgv.NotAllowed`, `Document.Affected.NotInvoice`, `Document.ReasonCode.Invalid`, `Document.Branch.Name.Invalid`, `Document.Branch.Address.Invalid`, `Document.Pdf.Format.Invalid`, `Webhook.Url.NotAllowed` |
+| 400 | `Request.Validation`, `Request.Invalid` (JSON ilegible), `Tenant.Ruc.Invalid`, `Tenant.Certificate.RucMismatch`, `Document.ExchangeRate.Invalid`, `Tenant.Certificate.Invalid`, `Tenant.Certificate.WrongPassword`, `Tenant.Certificate.Expired`, `Document.Series.Invalid`, `Document.IssueDate.Invalid`, `Document.Customer.Required`, `Document.Customer.DocumentType.Invalid`, `Document.Customer.DocumentNumber.Invalid`, `Document.Lines.Empty`, `Document.Lines.TooMany`, `Document.Line.Quantity.NotPositive`, `Document.Line.UnitPrice.NotPositive`, `Document.Line.Discount.Invalid`, `Document.Line.Amount.NotPositive`, `Document.Total.TooLarge`, `Document.PaymentTerms.Invalid`, `Document.PaymentTerms.NotAllowed`, `Document.Lines.NotAllowed`, `Document.PricesIncludeIgv.NotAllowed`, `Document.Affected.NotInvoice`, `Document.ReasonCode.Invalid`, `Document.Branch.Name.Invalid`, `Document.Branch.Address.Invalid`, `Document.Branch.EstablishmentCode.Invalid`, `Document.Branch.EstablishmentCode.Mismatch`, `Document.Branch.EstablishmentCode.NotFiscalAddress`, `Document.Branch.EstablishmentCode.Required`, `Tenant.ConsultationUrl.Invalid`, `Document.Pdf.Format.Invalid`, `Webhook.Url.NotAllowed` |
 | 401 | `Auth.Required`, `Auth.ApiKey.Invalid`, `Auth.Token.Invalid`, `Auth.PlatformKey.Invalid` |
 | 403 | `Tenant.Inactive` |
 | 404 | `Tenant.Certificate.NotFound`, `Document.NotFound`, `Document.Cdr.NotAvailable`, `Void.NotFound`, `Webhook.NotFound` |
@@ -1109,7 +1130,7 @@ API en `http://localhost:5080`; SQL Server propio en `127.0.0.1,14340` (publicad
 | `Submission__DeadlineRules__0__EffectiveFrom` (y resto de la regla) | vacío usa las reglas internas | no |
 | `Signature__SignatureAlgorithm` / `DigestAlgorithm` / `Canonicalization` | `RsaSha256` / `Sha256` / `Exclusive` | no |
 | `Pdf__RegularFontPath` / `Pdf__BoldFontPath` | fuentes del sistema | no |
-| `Pdf__ConsultationUrl`, `Pdf__Tenants__<RUC>__ConsultationUrl` | vacío | no |
+| `Pdf__ConsultationUrl`, `Pdf__Tenants__<RUC>__ConsultationUrl` (respaldo si el tenant no guardó la suya; `https` fuera de `Development`) | vacío | no |
 | `Submission__PollSeconds` | `5` | no |
 | `RateLimiting__TenantPerMinute` | `300` | no |
 | `ForwardedHeaders__KnownNetworks__0` | red del ingress, obligatoria fuera de Development | no |

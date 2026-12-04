@@ -6,4 +6,5 @@ public sealed record RegisterTenantCommand(
     string? TradeName,
     AddressInput Address,
     SolInput Sol,
-    CertificateInput Certificate) : IRequest<Result<RegisterTenantResponse>>;
+    CertificateInput Certificate,
+    string? ConsultationUrl = null) : IRequest<Result<RegisterTenantResponse>>;

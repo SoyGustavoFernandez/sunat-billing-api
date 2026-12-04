@@ -21,7 +21,7 @@ public sealed record IssueInvoiceCommand : IRequest<Result<IssueDocumentResult>>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? ExchangeRate { get; init; }
 
-    // Printed only, left out of the request hash when absent so older documents still replay
+    // Left out of the request hash when absent so older documents still replay
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BranchRequest? Branch { get; init; }
 }

@@ -14,6 +14,7 @@ namespace SunatBilling.WebApi.Controllers;
 public sealed class DocumentsController(ISender sender) : ControllerBase
 {
     /// <summary>Issues an invoice (01) or receipt (03). Always read the status of the response.</summary>
+    /// <remarks>A branch left on establishment 0000 with a non fiscal address answers warnings[] with Document.Branch.EstablishmentCode.Missing, apart from sunat.notes.</remarks>
     [HttpPost("invoices")]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status202Accepted)]
@@ -26,6 +27,7 @@ public sealed class DocumentsController(ISender sender) : ControllerBase
         Issued(await sender.Send(command, cancellationToken));
 
     /// <summary>Issues a credit note (07).</summary>
+    /// <remarks>A branch left on establishment 0000 with a non fiscal address answers warnings[] with Document.Branch.EstablishmentCode.Missing, apart from sunat.notes.</remarks>
     [HttpPost("credit-notes")]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status202Accepted)]
@@ -38,6 +40,7 @@ public sealed class DocumentsController(ISender sender) : ControllerBase
         Issued(await sender.Send(command, cancellationToken));
 
     /// <summary>Issues a debit note (08).</summary>
+    /// <remarks>A branch left on establishment 0000 with a non fiscal address answers warnings[] with Document.Branch.EstablishmentCode.Missing, apart from sunat.notes.</remarks>
     [HttpPost("debit-notes")]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<DocumentDto>(StatusCodes.Status202Accepted)]

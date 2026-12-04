@@ -5,4 +5,5 @@ public sealed record DocumentDraft(
     byte[] RequestHash,
     int? RequestedNumber,
     DocumentContent Content,
-    Guid? AffectedDocumentId);
+    Guid? AffectedDocumentId,
+    Error? Refusal = null);

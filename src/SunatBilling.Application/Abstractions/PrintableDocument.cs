@@ -8,4 +8,5 @@ public sealed record PrintableDocument(
     string QrContent,
     string? StatusMark = null,
     bool IsTestEnvironment = false,
-    string StatusDetail = "SIN VALIDEZ TRIBUTARIA");
+    string StatusDetail = "SIN VALIDEZ TRIBUTARIA",
+    string? ConsultationUrl = null);

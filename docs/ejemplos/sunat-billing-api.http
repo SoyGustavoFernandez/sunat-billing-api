@@ -58,7 +58,8 @@ Content-Type: application/json
   "certificate": {
     "pfxBase64": "{{pfxBase64}}",
     "password": "{{pfxPassword}}"
-  }
+  },
+  "consultationUrl": "https://botica.ejemplo.com/consulta"
 }
 
 ### Canjear la API key por un JWT
@@ -92,6 +93,26 @@ Content-Type: application/json
   "user": "{{solUser}}",
   "password": "{{solPassword}}"
 }
+
+### Consultar la página de consulta guardada (null si no hay)
+# @name consultationUrl
+GET {{baseUrl}}/api/v1/tenants/me/consultation-url
+X-Api-Key: {{apiKey}}
+
+### Guardar la página de consulta que se imprime al pie del PDF (https fuera de Development)
+# @name setConsultationUrl
+PUT {{baseUrl}}/api/v1/tenants/me/consultation-url
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "consultationUrl": "https://botica.ejemplo.com/consulta"
+}
+
+### Quitar la página de consulta
+# @name deleteConsultationUrl
+DELETE {{baseUrl}}/api/v1/tenants/me/consultation-url
+X-Api-Key: {{apiKey}}
 
 ### Rotar la API key (la anterior vence en 24 h y ya no puede volver a rotar)
 # @name rotate
@@ -142,7 +163,7 @@ Content-Type: application/json
   ]
 }
 
-### Boleta sin cliente identificado
+### Boleta sin cliente identificado, emitida en un establecimiento anexo (0001)
 # @name receipt
 POST {{baseUrl}}/api/v1/documents/invoices
 X-Api-Key: {{apiKey}}
@@ -156,7 +177,8 @@ Content-Type: application/json
   "issueTime": "10:15:00",
   "branch": {
     "name": "Sucursal Miraflores",
-    "address": "AV. LARCO 500, MIRAFLORES"
+    "address": "AV. LARCO 500, MIRAFLORES",
+    "establishmentCode": "0001"
   },
   "pricesIncludeIgv": true,
   "lines": [

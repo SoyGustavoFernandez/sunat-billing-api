@@ -1,12 +1,17 @@
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using SunatBilling.Application.Common;
+using SunatBilling.Application.Options;
 
 namespace SunatBilling.Application.Features.Tenants;
 
 public sealed class RegisterTenantCommandValidator : AbstractValidator<RegisterTenantCommand>
 {
-    public RegisterTenantCommandValidator()
+    public RegisterTenantCommandValidator(IOptions<ConsultationUrlOptions> options)
     {
+        RuleFor(x => x.ConsultationUrl)
+            .Must(url => url is null || ConsultationUrlRule.IsValid(url, options.Value.AllowHttp))
+            .WithErrorCode("Tenant.ConsultationUrl.Invalid");
         RuleFor(x => x.Ruc).Must(RucValidator.IsValid).WithErrorCode("Tenant.Ruc.Invalid");
         RuleFor(x => x.LegalName).NotEmpty().MaximumLength(200).Must(XmlText.IsName).WithErrorCodeForChain("Tenant.LegalName.Invalid");
         RuleFor(x => x.TradeName).MaximumLength(200).Must(XmlText.IsName).WithErrorCodeForChain("Tenant.TradeName.Invalid");

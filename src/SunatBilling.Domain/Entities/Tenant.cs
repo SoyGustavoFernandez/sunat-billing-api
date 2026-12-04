@@ -13,6 +13,9 @@ public sealed class Tenant
     public string? Urbanization { get; set; }
     public required string AddressLine { get; set; }
     public string EstablishmentCode { get; set; } = "0000";
+
+    // Page where the buyer looks the document up, printed on the PDF
+    public string? ConsultationUrl { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

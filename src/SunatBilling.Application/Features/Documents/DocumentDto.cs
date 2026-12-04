@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SunatBilling.Application.Features.Documents;
 
 public sealed record DocumentDto
@@ -20,4 +22,8 @@ public sealed record DocumentDto
     public required DocumentLinksDto Links { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required DateTime UpdatedAt { get; init; }
+
+    // Only in the answers of the issue operations, left out when there is nothing to warn about
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WarningDto>? Warnings { get; init; }
 }

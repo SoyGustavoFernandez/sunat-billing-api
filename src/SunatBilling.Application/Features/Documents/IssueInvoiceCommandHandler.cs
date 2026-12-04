@@ -44,7 +44,11 @@ public sealed class IssueInvoiceCommandHandler(
         var customer = request.Customer is null
             ? new Customer("0", "00000000", "CLIENTES VARIOS", null)
             : new Customer(request.Customer.DocumentType, request.Customer.DocumentNumber, request.Customer.Name.Trim(), request.Customer.Address?.Trim());
-        var establishment = request.EstablishmentCode ?? await db.Tenants
+        // The issuer decides, an exact replay is answered even if its document predates the rule
+        var declared = request.Branch?.EstablishmentCode ?? request.EstablishmentCode;
+        var refusal = await FiscalBranchRule.CheckAsync(db, issuer.TenantId, declared, request.Branch?.Address, cancellationToken);
+
+        var establishment = declared ?? await db.Tenants
             .Select(t => new { t.Id, t.EstablishmentCode })
             .Where(t => t.Id == issuer.TenantId)
             .Select(t => t.EstablishmentCode)
@@ -69,6 +73,6 @@ public sealed class IssueInvoiceCommandHandler(
         };
 
         return await issuer.IssueAsync(
-            new DocumentDraft(request.ExternalId, Hashing.OfRequest(request), request.Number, draft, null), cancellationToken);
+            new DocumentDraft(request.ExternalId, Hashing.OfRequest(request), request.Number, draft, null, refusal), cancellationToken);
     }
 }

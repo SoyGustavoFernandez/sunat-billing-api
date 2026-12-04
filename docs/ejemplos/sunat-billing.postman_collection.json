@@ -172,7 +172,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"ruc\": \"{{ruc}}\",\n  \"legalName\": \"BOTICA EJEMPLO S.A.C.\",\n  \"tradeName\": \"Botica Ejemplo\",\n  \"address\": {\n    \"ubigeo\": \"150101\",\n    \"department\": \"LIMA\",\n    \"province\": \"LIMA\",\n    \"district\": \"LIMA\",\n    \"urbanization\": null,\n    \"addressLine\": \"AV. EJEMPLO 123\",\n    \"establishmentCode\": \"0000\"\n  },\n  \"sol\": {\n    \"user\": \"{{solUser}}\",\n    \"password\": \"{{solPassword}}\"\n  },\n  \"certificate\": {\n    \"pfxBase64\": \"{{pfxBase64}}\",\n    \"password\": \"{{pfxPassword}}\"\n  }\n}",
+              "raw": "{\n  \"ruc\": \"{{ruc}}\",\n  \"legalName\": \"BOTICA EJEMPLO S.A.C.\",\n  \"tradeName\": \"Botica Ejemplo\",\n  \"address\": {\n    \"ubigeo\": \"150101\",\n    \"department\": \"LIMA\",\n    \"province\": \"LIMA\",\n    \"district\": \"LIMA\",\n    \"urbanization\": null,\n    \"addressLine\": \"AV. EJEMPLO 123\",\n    \"establishmentCode\": \"0000\"\n  },\n  \"sol\": {\n    \"user\": \"{{solUser}}\",\n    \"password\": \"{{solPassword}}\"\n  },\n  \"certificate\": {\n    \"pfxBase64\": \"{{pfxBase64}}\",\n    \"password\": \"{{pfxPassword}}\"\n  },\n  \"consultationUrl\": \"https://botica.ejemplo.com/consulta\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -335,6 +335,94 @@
           }
         },
         {
+          "name": "Consultar la página de consulta",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/consultation-url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "consultation-url"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Guardar la página de consulta del PDF",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/consultation-url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "consultation-url"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consultationUrl\": \"https://botica.ejemplo.com/consulta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Quitar la página de consulta",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/consultation-url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "consultation-url"
+              ]
+            }
+          }
+        },
+        {
           "name": "Rotar la API key (la anterior vence en 24 h)",
           "request": {
             "method": "POST",
@@ -459,7 +547,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"externalId\": \"venta-{{run}}-boleta\",\n  \"documentType\": \"03\",\n  \"series\": \"{{receiptSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"10:15:00\",\n  \"branch\": {\n    \"name\": \"Sucursal Miraflores\",\n    \"address\": \"AV. LARCO 500, MIRAFLORES\"\n  },\n  \"pricesIncludeIgv\": true,\n  \"lines\": [\n    {\n      \"description\": \"ALCOHOL 70 % 250 ML\",\n      \"quantity\": 1,\n      \"unitPrice\": 4.5\n    }\n  ]\n}",
+              "raw": "{\n  \"externalId\": \"venta-{{run}}-boleta\",\n  \"documentType\": \"03\",\n  \"series\": \"{{receiptSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"10:15:00\",\n  \"branch\": {\n    \"name\": \"Sucursal Miraflores\",\n    \"address\": \"AV. LARCO 500, MIRAFLORES\",\n    \"establishmentCode\": \"0001\"\n  },\n  \"pricesIncludeIgv\": true,\n  \"lines\": [\n    {\n      \"description\": \"ALCOHOL 70 % 250 ML\",\n      \"quantity\": 1,\n      \"unitPrice\": 4.5\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -199,7 +199,7 @@ public class ValidatorTests
             new AddressInput("150101\n", "LIMA", "LIMA", "LIMA", null, "AV", "0000"),
             new SolInput("MODDATOS", "x"),
             new CertificateInput("AAAA", "x"));
-        Codes(new RegisterTenantCommandValidator(), tenant).Should().Contain(["Tenant.LegalName.Invalid", "Tenant.Address.Ubigeo.Invalid"]);
+        Codes(new RegisterTenantCommandValidator(TestData.UrlPolicy()), tenant).Should().Contain(["Tenant.LegalName.Invalid", "Tenant.Address.Ubigeo.Invalid"]);
     }
 
     [Fact]

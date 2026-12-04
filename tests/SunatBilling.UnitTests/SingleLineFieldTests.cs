@@ -34,7 +34,7 @@ public class SingleLineFieldTests
             new CertificateInput("AAAA", "p"));
 
     private static IEnumerable<string> Codes(RegisterTenantCommand command) =>
-        new RegisterTenantCommandValidator().Validate(command).Errors.Select(e => e.ErrorCode);
+        new RegisterTenantCommandValidator(TestData.UrlPolicy()).Validate(command).Errors.Select(e => e.ErrorCode);
 
     [Theory]
     [MemberData(nameof(Breaks))]

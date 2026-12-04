@@ -38,7 +38,7 @@ internal sealed class PrintSheet
         Representation = $"Representación impresa de la {Title.ToLowerInvariant()}.";
         Consultation = consultationUrl is null
             ? "El emisor no tiene consulta en línea configurada; solicítale el archivo XML de este comprobante."
-            : $"Consulta tu comprobante en: {consultationUrl}";
+            : $"Consulta tu comprobante en:\n{consultationUrl}";
     }
 
     public string Currency { get; }

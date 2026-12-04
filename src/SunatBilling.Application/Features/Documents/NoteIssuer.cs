@@ -37,6 +37,10 @@ public class NoteIssuer(
             return refused;
         }
 
+        var refusal = await FiscalBranchRule.CheckAsync(
+            db, issuer.TenantId, request.Branch?.EstablishmentCode, request.Branch?.Address, cancellationToken)
+            ?? CheckInheritedCode(request.Branch, original);
+
         var pricesIncludeIgv = correction ? original.PricesIncludeIgv : request.PricesIncludeIgv!.Value;
         var lines = correction
             ? [ZeroLine(original, request.Reason.Trim(), rate)]
@@ -49,7 +53,7 @@ public class NoteIssuer(
             IssueDate = request.IssueDate,
             IssueTime = request.IssueTime ?? TimeOnly.FromDateTime(time.LimaNow()),
             Currency = original.Currency,
-            EstablishmentCode = original.EstablishmentCode,
+            EstablishmentCode = request.Branch?.EstablishmentCode ?? original.EstablishmentCode,
             PricesIncludeIgv = pricesIncludeIgv,
             IgvRate = rate,
             Customer = original.Customer,
@@ -60,7 +64,22 @@ public class NoteIssuer(
             Note = new NoteInfo(affected.DocumentType, affected.Series, affected.Number, request.ReasonCode, request.Reason.Trim())
         };
 
-        return await issuer.IssueAsync(new DocumentDraft(request.ExternalId, hash, request.Number, draft, affected.Id), cancellationToken);
+        return await issuer.IssueAsync(new DocumentDraft(request.ExternalId, hash, request.Number, draft, affected.Id, refusal), cancellationToken);
+    }
+
+    // Another address can not silently take the annex code of the affected document
+    private static Error? CheckInheritedCode(BranchRequest? branch, DocumentContent original)
+    {
+        if (branch is not { EstablishmentCode: null } || string.IsNullOrWhiteSpace(branch.Address)
+            || original.EstablishmentCode == EstablishmentCodes.Main
+            || (original.Branch?.Address is { } known && EstablishmentCodes.IsSameAddress(branch.Address, known)))
+        {
+            return null;
+        }
+
+        return Error.Validation(
+            "Document.Branch.EstablishmentCode.Required",
+            "The address differs from the affected document, send branch.establishmentCode of this branch.");
     }
 
     // The same limits SUNAT applies against the invoice being corrected, not against the note

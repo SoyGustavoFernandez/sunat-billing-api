@@ -22,10 +22,16 @@ public class PrintFormatTests
     private static readonly string LongName = new string('M', 90) + " " + string.Concat(Enumerable.Repeat("CORPORACION LARGA ", 6)) + "S.A.C.";
 
     private static byte[] Render(
-        PdfFormat format, DocumentContent content, Issuer? issuer = null, string? mark = null, bool test = false, PdfOptions? options = null)
+        PdfFormat format,
+        DocumentContent content,
+        Issuer? issuer = null,
+        string? mark = null,
+        bool test = false,
+        PdfOptions? options = null,
+        string? url = null)
     {
         var renderer = new PdfRenderer(Options.Create(options ?? new PdfOptions()));
-        return renderer.Render(new PrintableDocument(content, issuer ?? TestData.Issuer, Digest, "20000000001|01|F001|1|", mark, test), format);
+        return renderer.Render(new PrintableDocument(content, issuer ?? TestData.Issuer, Digest, "20000000001|01|F001|1|", mark, test, ConsultationUrl: url), format);
     }
 
     private static DocumentContent WithLines(int count, string type = "01")
@@ -299,7 +305,84 @@ public class PrintFormatTests
     [InlineData("comprobantes.example", false)]
     [InlineData("javascript:alert(1)", false)]
     public void IsValid_ConsultationUrl_MustBeHttp(string? url, bool expected) =>
-        new PdfOptions { ConsultationUrl = url }.IsValid().Should().Be(expected);
+        new PdfOptions { ConsultationUrl = url }.IsValid(false).Should().Be(expected);
+
+    [Fact]
+    public void IsValid_HttpConfiguredUrl_OnlyWhereHttpIsAllowed()
+    {
+        var options = new PdfOptions();
+        options.Tenants[TestData.Issuer.Ruc] = new PdfTenantOptions { ConsultationUrl = "http://botica.example" };
+
+        options.IsValid(true).Should().BeTrue();
+        options.IsValid(false).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(PdfFormat.A4)]
+    [InlineData(PdfFormat.Ticket80)]
+    [InlineData(PdfFormat.Ticket58)]
+    public void Render_TenantConsultationUrl_ReplacesTheFallbackAndWinsOverConfiguration(PdfFormat format)
+    {
+        var options = new PdfOptions { ConsultationUrl = "https://global.example/c" };
+
+        var text = Glued(Render(format, TestData.Content(), options: options, url: "https://tenant.example/c"));
+
+        text.Should().Contain("Consultatucomprobanteen:https://tenant.example/c")
+            .And.NotContain("global.example").And.NotContain("notieneconsulta");
+    }
+
+    [Theory]
+    [InlineData(PdfFormat.A4)]
+    [InlineData(PdfFormat.Ticket80)]
+    [InlineData(PdfFormat.Ticket58)]
+    public void Render_WithoutAnyConsultationUrl_AsksForTheXml(PdfFormat format)
+    {
+        var text = Glued(Render(format, TestData.Content()));
+
+        text.Should().Contain("notieneconsultaenlíneaconfigurada").And.NotContain("Consultatucomprobante").And.NotContain("https://");
+    }
+
+    [Theory]
+    [InlineData(PdfFormat.A4, 36)]
+    [InlineData(PdfFormat.Ticket80, 4 * Millimetre)]
+    [InlineData(PdfFormat.Ticket58, 5 * Millimetre)]
+    [Obsolete]
+    public void Render_LongestConsultationUrl_WrapsInsideThePageWithoutLosingCharacters(PdfFormat format, double margin)
+    {
+        const string prefix = "https://botica.example/";
+        var url = prefix + new string('W', 200 - prefix.Length);
+
+        var pdf = Render(format, TestData.Content(), url: url);
+
+        Glued(pdf).Should().Contain(url);
+        using var document = PdfDocument.Open(pdf);
+        foreach (var page in document.GetPages())
+        {
+            var letters = page.Letters.Where(l => l.Value.Trim().Length > 0).ToList();
+            letters.Min(l => l.GlyphRectangle.Left).Should().BeGreaterThanOrEqualTo(margin - 0.5);
+            letters.Max(l => l.GlyphRectangle.Right).Should().BeLessThanOrEqualTo(page.Width - margin + 0.5);
+            letters.Min(l => l.GlyphRectangle.Bottom).Should().BeGreaterThan(0);
+            letters.Max(l => l.GlyphRectangle.Top).Should().BeLessThan(page.Height);
+        }
+    }
+
+    [Theory]
+    [InlineData(PdfFormat.A4)]
+    [InlineData(PdfFormat.Ticket80)]
+    [InlineData(PdfFormat.Ticket58)]
+    public void Render_AnnexBranch_PrintsItsEstablishmentCode(PdfFormat format)
+    {
+        var content = TestData.Content() with
+        {
+            EstablishmentCode = "0001",
+            Branch = new Branch("Sucursal Miraflores", "AV. LARCO 500, MIRAFLORES")
+        };
+
+        var text = Glued(Render(format, content));
+
+        text.Should().Contain("SucursalMiraflores(establecimiento0001)").And.Contain("AV.LARCO500,MIRAFLORES")
+            .And.NotContain("establecimiento0000");
+    }
 
     [Fact]
     [Obsolete]

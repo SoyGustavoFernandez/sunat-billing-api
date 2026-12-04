@@ -41,8 +41,9 @@ public static class DependencyInjection
         services.AddOptions<CertificateOptions>().Bind(configuration.GetSection(CertificateOptions.Section));
         services.AddOptions<WebhookOptions>().Bind(configuration.GetSection(WebhookOptions.Section));
         services.AddOptions<PdfOptions>().Bind(configuration.GetSection(PdfOptions.Section))
-            .Validate(o => o.IsValid(), "Pdf consultation URLs must be absolute http or https addresses of up to 200 characters.")
+            .Validate(o => o.IsValid(isDevelopment), "Pdf consultation URLs must be https (http only in Development) of up to 200 characters.")
             .ValidateOnStart();
+        services.Configure<ConsultationUrlOptions>(o => o.AllowHttp = isDevelopment);
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new SqlOptions(connectionString));

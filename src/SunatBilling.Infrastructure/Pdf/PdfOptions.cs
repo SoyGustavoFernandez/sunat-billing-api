@@ -1,3 +1,5 @@
+using SunatBilling.Application.Common;
+
 namespace SunatBilling.Infrastructure.Pdf;
 
 public sealed class PdfOptions
@@ -8,7 +10,7 @@ public sealed class PdfOptions
     public string? RegularFontPath { get; set; }
     public string? BoldFontPath { get; set; }
 
-    // Page where the buyer can look the document up, printed only when the issuer has one
+    // Fallback page where the buyer looks the document up, for issuers that stored none
     public string? ConsultationUrl { get; set; }
 
     // Per issuer overrides keyed by RUC
@@ -22,10 +24,9 @@ public sealed class PdfOptions
         return string.IsNullOrWhiteSpace(url) ? null : url.Trim();
     }
 
-    public bool IsValid() => IsUrl(ConsultationUrl) && Tenants.Values.All(t => IsUrl(t.ConsultationUrl));
+    public bool IsValid(bool allowHttp) =>
+        IsUrl(ConsultationUrl, allowHttp) && Tenants.Values.All(t => IsUrl(t.ConsultationUrl, allowHttp));
 
-    private static bool IsUrl(string? value) =>
-        string.IsNullOrWhiteSpace(value)
-        || (value.Length <= 200 && Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url)
-            && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp));
+    private static bool IsUrl(string? value, bool allowHttp) =>
+        string.IsNullOrWhiteSpace(value) || ConsultationUrlRule.IsValid(value.Trim(), allowHttp);
 }

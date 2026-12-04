@@ -49,7 +49,9 @@ public sealed class PdfRenderer : IPdfRenderer
 
     public byte[] Render(PrintableDocument document, PdfFormat format)
     {
-        var sheet = PrintSheet.From(Printable(document), _options.ConsultationUrlFor(document.Issuer.Ruc));
+        // The address the tenant stored wins over the configured one
+        var url = document.ConsultationUrl ?? _options.ConsultationUrlFor(document.Issuer.Ruc);
+        var sheet = PrintSheet.From(Printable(document), url);
         using var pdf = new PdfDocument();
         pdf.Info.Title = $"{sheet.Title} {sheet.Number}";
         using var type = new Typesetter();

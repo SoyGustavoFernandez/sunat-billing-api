@@ -296,6 +296,10 @@ public class AuditRegressionTests(ApiFixture api)
         Example("POST /api/v1/documents/invoices", "422").Should().Be("Document.Series.Exhausted");
         Example("POST /api/v1/documents/credit-notes", "422").Should().Be("Document.Affected.NotFound");
         Codes("POST /api/v1/tenants").Should().Be("201,400,401,409,413,429");
+        Codes("GET /api/v1/tenants/me/consultation-url").Should().Be("200,401,429");
+        Codes("PUT /api/v1/tenants/me/consultation-url").Should().Be("200,400,401,413,429");
+        Codes("DELETE /api/v1/tenants/me/consultation-url").Should().Be("204,401,429");
+        Security("PUT /api/v1/tenants/me/consultation-url").Should().Be("ApiKey,Bearer");
         Codes("GET /api/v1/documents/{id}/cdr").Should().Be("200,401,404,429");
         Codes("GET /health/ready").Should().Be("200,503");
         var format = operations["GET /api/v1/documents/{id}/pdf"]["parameters"]!.AsArray().Single(p => (string)p!["name"]! == "format")!;
@@ -310,7 +314,7 @@ public class AuditRegressionTests(ApiFixture api)
         var withBody = Operations(await OpenApiAsync()).Where(o => o.Operation["requestBody"] is not null)
             .OrderBy(o => o.Path.EndsWith("invoices", StringComparison.Ordinal) ? 0 : 1).ToList();
 
-        withBody.Should().HaveCount(8);
+        withBody.Should().HaveCount(9);
         foreach (var (method, path, operation) in withBody)
         {
             var example = operation["requestBody"]!["content"]!["application/json"]!["example"];

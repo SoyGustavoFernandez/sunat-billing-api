@@ -20,7 +20,7 @@ public abstract record NoteRequest : IRequest<Result<IssueDocumentResult>>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PaymentTermsRequest? PaymentTerms { get; init; }
 
-    // Printed only, without it the note keeps the branch of the affected document
+    // Without it, or without its code, the note keeps those of the affected document
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BranchRequest? Branch { get; init; }
 }

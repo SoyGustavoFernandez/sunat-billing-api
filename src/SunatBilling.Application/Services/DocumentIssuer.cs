@@ -40,6 +40,15 @@ public partial class DocumentIssuer(
     public async Task<Result<IssueDocumentResult>> IssueAsync(DocumentDraft draft, CancellationToken cancellationToken)
     {
         var existing = await FindAsync(draft.ExternalId, cancellationToken);
+
+        // A refused request is only answered as a pure replay of the very row found, never built from
+        if (draft.Refusal is not null)
+        {
+            return existing is not null && existing.RequestHash.AsSpan().SequenceEqual(draft.RequestHash)
+                ? await ReplayAsync(existing, draft, true, cancellationToken)
+                : draft.Refusal;
+        }
+
         if (existing is not null)
         {
             // A rejected number is consumed, only a corrected request creates a new document
@@ -273,7 +282,14 @@ public partial class DocumentIssuer(
     {
         var dto = await reads.GetDocumentAsync(tenantContext.TenantId, id, cancellationToken)
             ?? throw new InvalidOperationException("The issued document can not be read back.");
-        return new IssueDocumentResult(dto, replayed);
+        var payload = await db.Documents.AsNoTracking().Where(d => d.Id == id).Select(d => d.PayloadJson).SingleAsync(cancellationToken);
+        var warnings = BranchWarnings.For(Json.Deserialize<DocumentContent>(payload), await GetIssuerAsync(cancellationToken));
+        if (warnings is not null)
+        {
+            LogBranchWarning(logger, id, tenantContext.TenantId, BranchWarnings.MissingCode);
+        }
+
+        return new IssueDocumentResult(dto with { Warnings = warnings }, replayed);
     }
 
     private async Task<Issuer> GetIssuerAsync(CancellationToken cancellationToken)
@@ -374,4 +390,8 @@ public partial class DocumentIssuer(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Inline submission of {ItemId} failed: {Failure}")]
     private static partial void LogInlineFailure(ILogger logger, string failure, Guid itemId);
+
+    // Identifiers only, the addresses stay out of the log
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Document {DocumentId} of tenant {TenantId} answered with {WarningCode}")]
+    private static partial void LogBranchWarning(ILogger logger, Guid documentId, Guid tenantId, string warningCode);
 }

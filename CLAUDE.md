@@ -35,4 +35,4 @@ Independiente de SOFIA: PROHIBIDO modificar ../sofia-apis, ../sofia-web-spa o ..
 - NO hacer `git commit`, `git add` ni `push`: eso lo decide el usuario
 
 ## Commits (cuando el usuario lo pida)
-`<tipo>(<domain|app|infra|api|db|test>): descripción`, solo la línea de asunto, sin Co-Authored-By
+`<feat|fix|docs|style|refactor|perf|test|chore|build|ci>(<domain|app|infra|api|db|test|pdf|ubl|sunat>): descripción`, solo la línea de asunto, sin Co-Authored-By

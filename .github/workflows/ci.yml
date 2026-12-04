@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, qa]
+  pull_request:
+    branches: [main, qa]
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: "0"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  # No concurrency here: a cancelled run would leave its commit range unchecked
+  governance:
+    name: Security & Governance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan the whole tree for secrets
+        run: bash .husky/scripts/detect-secrets.sh "$(git hash-object -t tree /dev/null)" HEAD
+
+      - name: Scan each new commit for secrets
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/check-commits.sh secrets
+
+      - uses: actions/setup-dotnet@v6
+        if: ${{ !cancelled() }}
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate commit messages
+        if: ${{ !cancelled() }}
+        # This step runs Husky.Net itself, so the global HUSKY=0 switch is turned off here
+        env:
+          HUSKY: "1"
+        run: |
+          dotnet tool restore
+          dotnet husky install
+          bash .github/scripts/check-commits.sh messages
+
+  build-test:
+    name: Build & Test (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: build-test-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # The PDF renderer reads these TrueType fonts from the system
+      - name: Install DejaVu fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+
+      # Webhook tests need example.com to resolve to a public address, nothing connects to it
+      - name: Pin the DNS answer for example.com
+        run: echo "93.184.215.14 example.com" | sudo tee -a /etc/hosts
+
+      - name: Restore
+        run: dotnet restore SunatBilling.slnx
+
+      - name: Check formatting
+        run: dotnet format SunatBilling.slnx --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build SunatBilling.slnx --configuration Release --no-restore
+
+      # SunatBeta tests call the real SUNAT Beta service, the rest use test doubles and their own SQL Server
+      - name: Test
+        run: dotnet test SunatBilling.slnx --configuration Release --no-build --filter "Category!=SunatBeta"
+
+  docker:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: docker-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the WebApi image
+        run: docker build -f src/SunatBilling.WebApi/Dockerfile -t sunat-billing-api:ci .
+
+      - name: Build the DbUp image
+        run: docker build -f src/SunatBilling.DbUp/Dockerfile -t sunat-billing-dbup:ci .

@@ -9,7 +9,19 @@ YELLOW=$'\033[1;33m'
 GREEN=$'\033[0;32m'
 NC=$'\033[0m' # No Color
 
-echo "[Secret Scanner] 🔍 Scanning staged files for sensitive data..."
+# No arguments scans the staged diff (hook); two revisions scan what changes from the first to the second (CI)
+if [ "$#" -eq 0 ]; then
+  RANGE=(--cached)
+  SCOPE="staged"
+elif [ "$#" -eq 2 ] && git rev-parse -q --verify "$1^{tree}" > /dev/null && git rev-parse -q --verify "$2^{tree}" > /dev/null; then
+  RANGE=("$1" "$2")
+  SCOPE="changed"
+else
+  echo "[Secret Scanner] Usage: detect-secrets.sh [<from-revision> <to-revision>], both must exist" >&2
+  exit 2
+fi
+
+echo "[Secret Scanner] 🔍 Scanning $SCOPE files for sensitive data..."
 
 TAB=$(printf '\t')
 
@@ -58,9 +70,14 @@ for PATTERN in "${PATTERNS[@]}"; do
   ANY_PATTERN+=(-e "$PATTERN")
 done
 
-# Every added line of the staged diff as "file<TAB>line", plus each JSON "value" joined to the "key" above it
-ADDED=$(git -c core.quotepath=false diff --cached -U3 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMR |
-  awk '
+# A failing git must fail the scan instead of leaving nothing to check
+set -o pipefail
+
+# Every added line of the diff as "file<TAB>line", plus each JSON "value" joined to the "key" above it
+# Binary-looking files are read as text and without NUL bytes, so UTF-16 content is scanned too
+ADDED=$(git -c core.quotepath=false diff "${RANGE[@]}" -U3 --text --no-textconv --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ --diff-filter=ACMRT |
+  LC_ALL=C tr -d '\000' |
+  LC_ALL=C awk '
     /^diff --git / { header = 1; next }
     header && /^\+\+\+ / { file = substr($0, 7); sub(/\t$/, "", file); next }
     /^@@ / { header = 0; key = ""; next }
@@ -76,17 +93,18 @@ ADDED=$(git -c core.quotepath=false diff --cached -U3 --no-color --no-ext-diff -
     }
   ' |
   # Documented placeholders are removed, whatever else the line holds is still checked
-  sed -E 's/REEMPLAZA_[A-Z0-9_]+//g')
+  LC_ALL=C sed -E 's/REEMPLAZA_[A-Z0-9_]+//g') || { echo "[Secret Scanner] Could not read the diff, nothing was scanned" >&2; exit 2; }
+set +o pipefail
 
 if [ -z "$ADDED" ]; then
-  echo "[Secret Scanner] ${GREEN}✔ No staged content to scan.${NC}"
+  echo "[Secret Scanner] ${GREEN}✔ No $SCOPE content to scan.${NC}"
   exit 0
 fi
 
 FOUND_SECRETS=0
 
 # Only the lines that match some pattern are examined one by one
-CANDIDATES=$(grep -aiE "${ANY_PATTERN[@]}" <<< "$ADDED")
+CANDIDATES=$(LC_ALL=C grep -aiE "${ANY_PATTERN[@]}" <<< "$ADDED")
 
 while IFS="$TAB" read -r FILE LINE; do
   [ -z "$FILE" ] && continue
@@ -101,7 +119,7 @@ while IFS="$TAB" read -r FILE LINE; do
     fi
   done
 
-  if [ "$IS_ALLOWED" -eq 1 ] && grep -qaiE -e "$PLACEHOLDERS" <<< "$LINE"; then
+  if [ "$IS_ALLOWED" -eq 1 ] && LC_ALL=C grep -qaiE -e "$PLACEHOLDERS" <<< "$LINE"; then
     continue
   fi
 
@@ -115,7 +133,7 @@ done <<< "$CANDIDATES"
 
 if [ "$FOUND_SECRETS" -eq 1 ]; then
   echo ""
-  echo "${RED}[Secret Scanner] 🚫 COMMIT BLOCKED — Remove all secrets before committing.${NC}"
+  echo "${RED}[Secret Scanner] 🚫 BLOCKED — Remove all secrets before committing or pushing.${NC}"
   echo ""
   echo "  💡 For development, use:"
   echo "     dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"your-connection-string\""
@@ -125,5 +143,5 @@ if [ "$FOUND_SECRETS" -eq 1 ]; then
   exit 1
 fi
 
-echo "[Secret Scanner] ${GREEN}✔ No secrets detected. Proceeding with commit.${NC}"
+echo "[Secret Scanner] ${GREEN}✔ No secrets detected.${NC}"
 exit 0

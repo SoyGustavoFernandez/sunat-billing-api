@@ -16,6 +16,7 @@ Es un proyecto independiente de SOFIA. Si quieres consumirlo desde SOFIA, lee [d
 - [Primer uso](#primer-uso)
 - [Migraciones](#migraciones)
 - [Pruebas](#pruebas)
+- [Integración continua](#integración-continua)
 - [Despliegue en Azure](#despliegue-en-azure)
 - [Límites del alcance](#límites-del-alcance)
 - [Pendientes antes de producción](#pendientes-antes-de-producción)
@@ -291,7 +292,7 @@ dotnet test tests/SunatBilling.IntegrationTests
 
 Las pruebas de integración levantan su propio SQL Server con Testcontainers, así que necesitan Docker en marcha. Aplican las migraciones dos veces (para comprobar que son idempotentes) y reemplazan SUNAT y el destino de los webhooks por dobles de prueba: no salen a Internet.
 
-Hoy son 423 pruebas: 275 unitarias, 6 de arquitectura, 136 de integración y 6 contra SUNAT Beta que se omiten si no las activas.
+Hoy son 534 pruebas: 359 unitarias, 6 de arquitectura y 169 de integración. De estas últimas, 6 llaman a SUNAT Beta y se omiten si no las activas; la integración continua ejecuta las otras 528.
 
 ### Pruebas contra SUNAT Beta
 
@@ -313,9 +314,35 @@ Necesitan salida a Internet y Docker, y dependen de la disponibilidad de Beta, q
 
 Tras cambiar código: `dotnet format`, `dotnet build`, `dotnet test`.
 
+## Integración continua
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) se ejecuta con cada push a `main`, `develop` y `qa`, y con cada pull request hacia `main` y `qa`. No necesita secretos y no publica nada.
+
+| Job | Qué hace |
+|---|---|
+| Security & Governance | Busca secretos en todo el árbol y en cada commit nuevo, y valida los mensajes de commit |
+| Build & Test (.NET 10) | `restore`, `format --verify-no-changes`, `build` en Release y `test` sin la categoría `SunatBeta` |
+| Docker Build Check | Construye las imágenes de la API y de DbUp, sin subirlas |
+
+- Usa los mismos scripts que los hooks locales: `.husky/scripts/detect-secrets.sh` y `.husky/scripts/validate-commit-msg.csx`.
+- El mensaje de cada commit es solo la línea de asunto: sin cuerpo ni `Co-Authored-By`. Si haces *squash merge* en GitHub, borra la descripción propuesta y deja un título con el mismo formato. Los commits de merge no se validan.
+- En una rama nueva o después de un force push se revisan los commits que no están en `main`; si es `main`, todo el historial.
+- Un secreto que borras en un commit posterior sigue en el historial y el job falla: revoca la clave y reescribe esos commits antes de integrarlos.
+- Un push nuevo cancela la compilación y las imágenes anteriores de la misma rama o pull request; la revisión de secretos y mensajes nunca se cancela, para no dejar commits sin revisar.
+- Algunas pruebas de webhooks necesitan que `example.com` resuelva a una dirección pública, aunque nada se conecta a él: el job la fija en `/etc/hosts` para no depender del DNS. En local, esas pruebas necesitan DNS.
+
+Para repetir en local lo mismo que hace el job de compilación (en Linux o en Git Bash, con Docker en marcha):
+
+```bash
+dotnet restore SunatBilling.slnx
+dotnet format SunatBilling.slnx --verify-no-changes --no-restore
+dotnet build SunatBilling.slnx --configuration Release --no-restore
+dotnet test SunatBilling.slnx --configuration Release --no-build --filter "Category!=SunatBeta"
+```
+
 ## Despliegue en Azure
 
-Esquema propuesto en el diseño. No hay infraestructura como código ni pipeline en el repositorio, y estos pasos no se han ejecutado: valídalos al desplegar.
+Esquema propuesto en el diseño. No hay infraestructura como código ni despliegue automático en el repositorio, y estos pasos no se han ejecutado: valídalos al desplegar.
 
 | Recurso | Uso |
 |---|---|
@@ -376,7 +403,7 @@ Normativa y SUNAT:
 
 Operación y seguridad:
 
-- Infraestructura como código, pipeline de CI/CD y copias de seguridad probadas.
+- Infraestructura como código, despliegue automático y copias de seguridad probadas.
 - El rate limiting y el bloqueo por fallos de autenticación son por instancia y en memoria.
 - Definir la retención y el archivo de XML y CDR (hoy se guardan en la base de datos).
 - Revisión de seguridad y pruebas de carga.

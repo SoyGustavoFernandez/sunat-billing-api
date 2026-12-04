@@ -1,0 +1,62 @@
+name: sunat-billing
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sunat-billing-sql
+    environment:
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:?Falta SA_PASSWORD, copia .env.example a .env y completa los valores}"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+    ports:
+      - "127.0.0.1:14340:1433"
+    volumes:
+      - sunat_sql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -No"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  dbup:
+    build:
+      context: .
+      dockerfile: src/SunatBilling.DbUp/Dockerfile
+    container_name: sunat-billing-dbup
+    environment:
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=SunatBilling;User Id=sa;Password=${SA_PASSWORD:?};TrustServerCertificate=True"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: src/SunatBilling.WebApi/Dockerfile
+    container_name: sunat-billing-api
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      # Development: plain http and Swagger, use Production behind a TLS ingress
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=SunatBilling;User Id=sa;Password=${SA_PASSWORD:?};TrustServerCertificate=True"
+      Auth__PlatformKey: "${PLATFORM_KEY:?Falta PLATFORM_KEY, mínimo 32 caracteres}"
+      Auth__JwtSigningKey: "${JWT_SIGNING_KEY:?Falta JWT_SIGNING_KEY, mínimo 32 caracteres}"
+      Encryption__ActiveKeyId: "k1"
+      Encryption__Keys__k1: "${MASTER_KEY:?Falta MASTER_KEY, 32 bytes en base64}"
+      Sunat__BillServiceUrl: "${SUNAT_BILL_SERVICE_URL:-https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService}"
+      Signature__SignatureAlgorithm: "${SIGNATURE_ALGORITHM:-RsaSha256}"
+      Signature__DigestAlgorithm: "${SIGNATURE_DIGEST:-Sha256}"
+      Signature__Canonicalization: "${SIGNATURE_CANONICALIZATION:-Exclusive}"
+      Pdf__ConsultationUrl: "${PDF_CONSULTATION_URL:-}"
+      # Mandatory outside Development: the proxy CIDR, or NoProxy=true when clients connect directly
+      ForwardedHeaders__KnownNetworks__0: "${FORWARDED_KNOWN_NETWORK:-}"
+      ForwardedHeaders__NoProxy: "${FORWARDED_NO_PROXY:-false}"
+      Certificate__RequireRucMatch: "${CERTIFICATE_REQUIRE_RUC_MATCH:-true}"
+    depends_on:
+      dbup:
+        condition: service_completed_successfully
+
+volumes:
+  sunat_sql_data:

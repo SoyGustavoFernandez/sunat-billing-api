@@ -1,0 +1,1084 @@
+{
+  "info": {
+    "name": "sunat-billing-api",
+    "description": "Ejemplos con datos ficticios para SUNAT Beta. Completa platformKey, pfxBase64, pfxPassword e issueDate (hoy en Lima) y ejecuta en orden. El certificado debe declarar el mismo RUC que ruc. webhookUrl debe ser una URL https pública (puerto 443): la de ejemplo es ficticia y responde 400; cámbiala antes de la carpeta Webhooks, porque eliminar depende del id que devuelve el registro. No exportes la colección con claves reales.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "platformKey",
+      "value": "REEMPLAZA_CON_TU_PLATFORM_KEY"
+    },
+    {
+      "key": "apiKey",
+      "value": "REEMPLAZA_CON_LA_API_KEY_DEL_TENANT"
+    },
+    {
+      "key": "ruc",
+      "value": "20601234565"
+    },
+    {
+      "key": "solUser",
+      "value": "MODDATOS"
+    },
+    {
+      "key": "solPassword",
+      "value": "moddatos"
+    },
+    {
+      "key": "pfxBase64",
+      "value": "REEMPLAZA_CON_TU_PFX_EN_BASE64"
+    },
+    {
+      "key": "pfxPassword",
+      "value": "REEMPLAZA_CON_LA_CLAVE_DEL_PFX"
+    },
+    {
+      "key": "issueDate",
+      "value": "2026-12-03"
+    },
+    {
+      "key": "dueDate",
+      "value": "2027-01-04"
+    },
+    {
+      "key": "run",
+      "value": "001"
+    },
+    {
+      "key": "invoiceSeries",
+      "value": "F001"
+    },
+    {
+      "key": "receiptSeries",
+      "value": "B001"
+    },
+    {
+      "key": "webhookUrl",
+      "value": "https://erp.ejemplo.com/hooks/sunat"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "invoiceId",
+      "value": ""
+    },
+    {
+      "key": "invoiceNumber",
+      "value": ""
+    },
+    {
+      "key": "receiptId",
+      "value": ""
+    },
+    {
+      "key": "invoiceToVoidId",
+      "value": ""
+    },
+    {
+      "key": "creditNoteId",
+      "value": ""
+    },
+    {
+      "key": "debitNoteId",
+      "value": ""
+    },
+    {
+      "key": "voidBatchId",
+      "value": ""
+    },
+    {
+      "key": "webhookId",
+      "value": ""
+    },
+    {
+      "key": "creditSaleNumber",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Salud",
+      "item": [
+        {
+          "name": "Proceso vivo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listo para recibir",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tenant y autenticación",
+      "item": [
+        {
+          "name": "Registrar tenant (la apiKey se muestra una sola vez)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Platform-Key",
+                "value": "{{platformKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ruc\": \"{{ruc}}\",\n  \"legalName\": \"BOTICA EJEMPLO S.A.C.\",\n  \"tradeName\": \"Botica Ejemplo\",\n  \"address\": {\n    \"ubigeo\": \"150101\",\n    \"department\": \"LIMA\",\n    \"province\": \"LIMA\",\n    \"district\": \"LIMA\",\n    \"urbanization\": null,\n    \"addressLine\": \"AV. EJEMPLO 123\",\n    \"establishmentCode\": \"0000\"\n  },\n  \"sol\": {\n    \"user\": \"{{solUser}}\",\n    \"password\": \"{{solPassword}}\"\n  },\n  \"certificate\": {\n    \"pfxBase64\": \"{{pfxBase64}}\",\n    \"password\": \"{{pfxPassword}}\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('apiKey', body.apiKey);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Canjear la API key por un JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "token"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar el certificado y su vencimiento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/certificate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "certificate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar certificado",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/certificate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "certificate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pfxBase64\": \"{{pfxBase64}}\",\n  \"password\": \"{{pfxPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Actualizar credenciales SOL",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "credentials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user\": \"{{solUser}}\",\n  \"password\": \"{{solPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Rotar la API key (la anterior vence en 24 h)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenants/me/api-keys/rotate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenants",
+                "me",
+                "api-keys",
+                "rotate"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('apiKey', body.apiKey);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Emisión",
+      "item": [
+        {
+          "name": "Factura (gravado y exonerado)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"venta-{{run}}-factura\",\n  \"documentType\": \"01\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"currency\": \"PEN\",\n  \"pricesIncludeIgv\": true,\n  \"customer\": {\n    \"documentType\": \"6\",\n    \"documentNumber\": \"20123456786\",\n    \"name\": \"CLIENTE EJEMPLO S.A.\",\n    \"address\": \"JR. PRUEBA 456, LIMA\"\n  },\n  \"paymentTerms\": {\n    \"type\": \"cash\"\n  },\n  \"lines\": [\n    {\n      \"code\": \"MED-001\",\n      \"description\": \"PARACETAMOL 500 MG TABLETA\",\n      \"unitCode\": \"NIU\",\n      \"quantity\": 10,\n      \"unitPrice\": 0.5,\n      \"taxType\": \"taxed\"\n    },\n    {\n      \"code\": \"MED-090\",\n      \"description\": \"MEDICAMENTO EXONERADO\",\n      \"unitCode\": \"NIU\",\n      \"quantity\": 1,\n      \"unitPrice\": 20,\n      \"taxType\": \"exempt\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('invoiceId', body.id);",
+                  "  pm.collectionVariables.set('invoiceNumber', body.number);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Boleta sin cliente identificado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"venta-{{run}}-boleta\",\n  \"documentType\": \"03\",\n  \"series\": \"{{receiptSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"issueTime\": \"10:15:00\",\n  \"branch\": {\n    \"name\": \"Sucursal Miraflores\",\n    \"address\": \"AV. LARCO 500, MIRAFLORES\"\n  },\n  \"pricesIncludeIgv\": true,\n  \"lines\": [\n    {\n      \"description\": \"ALCOHOL 70 % 250 ML\",\n      \"quantity\": 1,\n      \"unitPrice\": 4.5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('receiptId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Segunda factura (se usa para la comunicación de baja)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"venta-{{run}}-factura-baja\",\n  \"documentType\": \"01\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"currency\": \"PEN\",\n  \"pricesIncludeIgv\": true,\n  \"customer\": {\n    \"documentType\": \"6\",\n    \"documentNumber\": \"20123456786\",\n    \"name\": \"CLIENTE EJEMPLO S.A.\",\n    \"address\": \"JR. PRUEBA 456, LIMA\"\n  },\n  \"paymentTerms\": {\n    \"type\": \"cash\"\n  },\n  \"lines\": [\n    {\n      \"code\": \"SRV-001\",\n      \"description\": \"APLICACION DE INYECTABLE\",\n      \"unitCode\": \"ZZ\",\n      \"quantity\": 1,\n      \"unitPrice\": 15,\n      \"taxType\": \"taxed\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('invoiceToVoidId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notas",
+      "item": [
+        {
+          "name": "Nota de crédito (devolución por ítem)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/credit-notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "credit-notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"devolucion-{{run}}\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"affectedDocument\": {\n    \"documentType\": \"01\",\n    \"series\": \"{{invoiceSeries}}\",\n    \"number\": {{invoiceNumber}}\n  },\n  \"reasonCode\": \"07\",\n  \"reason\": \"Devolución de 2 unidades\",\n  \"pricesIncludeIgv\": true,\n  \"lines\": [\n    {\n      \"code\": \"MED-001\",\n      \"description\": \"PARACETAMOL 500 MG TABLETA\",\n      \"unitCode\": \"NIU\",\n      \"quantity\": 2,\n      \"unitPrice\": 0.5,\n      \"taxType\": \"taxed\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('creditNoteId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nota de débito (intereses por mora)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/debit-notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "debit-notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"mora-{{run}}\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"affectedDocument\": {\n    \"documentType\": \"01\",\n    \"series\": \"{{invoiceSeries}}\",\n    \"number\": {{invoiceNumber}}\n  },\n  \"reasonCode\": \"01\",\n  \"reason\": \"Intereses por mora\",\n  \"pricesIncludeIgv\": true,\n  \"lines\": [\n    {\n      \"code\": \"MORA\",\n      \"description\": \"INTERES POR MORA\",\n      \"unitCode\": \"ZZ\",\n      \"quantity\": 1,\n      \"unitPrice\": 11.8,\n      \"taxType\": \"taxed\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('debitNoteId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Factura al crédito (para la nota motivo 13)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "invoices"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"credito-{{run}}\",\n  \"documentType\": \"01\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"currency\": \"PEN\",\n  \"pricesIncludeIgv\": true,\n  \"customer\": {\n    \"documentType\": \"6\",\n    \"documentNumber\": \"20123456786\",\n    \"name\": \"CLIENTE EJEMPLO S.A.\"\n  },\n  \"paymentTerms\": {\n    \"type\": \"credit\",\n    \"installments\": [\n      {\n        \"amount\": 100,\n        \"dueDate\": \"{{dueDate}}\"\n      }\n    ]\n  },\n  \"lines\": [\n    {\n      \"code\": \"MED-001\",\n      \"description\": \"PARACETAMOL 500 MG TABLETA\",\n      \"unitCode\": \"NIU\",\n      \"quantity\": 200,\n      \"unitPrice\": 0.5,\n      \"taxType\": \"taxed\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('creditSaleNumber', pm.response.json().number);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nota de crédito motivo 13 (nuevas cuotas, sin líneas)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/credit-notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "credit-notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"cuotas-{{run}}\",\n  \"series\": \"{{invoiceSeries}}\",\n  \"issueDate\": \"{{issueDate}}\",\n  \"affectedDocument\": {\n    \"documentType\": \"01\",\n    \"series\": \"{{invoiceSeries}}\",\n    \"number\": {{creditSaleNumber}}\n  },\n  \"reasonCode\": \"13\",\n  \"reason\": \"Nuevo cronograma de cuotas\",\n  \"paymentTerms\": {\n    \"type\": \"credit\",\n    \"installments\": [\n      {\n        \"amount\": 40,\n        \"dueDate\": \"{{dueDate}}\"\n      },\n      {\n        \"amount\": 60,\n        \"dueDate\": \"{{dueDate}}\"\n      }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anulación",
+      "item": [
+        {
+          "name": "Anular boleta (resumen diario) y factura (baja)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/voided",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "voided"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"externalId\": \"anulacion-{{run}}\",\n  \"documents\": [\n    {\n      \"documentId\": \"{{invoiceToVoidId}}\",\n      \"reason\": \"ERROR EN EL RUC\"\n    },\n    {\n      \"documentId\": \"{{receiptId}}\",\n      \"reason\": \"VENTA NO REALIZADA\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('voidBatchId', body.batches[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar el lote de anulación",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/voided/{{voidBatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "voided",
+                "{{voidBatchId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultas y descargas",
+      "item": [
+        {
+          "name": "Consultar comprobante (con JWT)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar XML firmado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}/xml",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}",
+                "xml"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar CDR (ZIP)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}/cdr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}",
+                "cdr"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar PDF A4 (por defecto)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar ticket de 80 mm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}/pdf?format=ticket80",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "ticket80"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Descargar ticket de 58 mm",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceId}}/pdf?format=ticket58",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceId}}",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "ticket58"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "Registrar webhook (el secret se muestra una sola vez)",
+          "request": {
+            "description": "webhookUrl debe ser una URL https pública (puerto 443) que resuelva; con la ficticia responde 400. Listar el id y eliminar dependen de que este paso devuelva 201.",
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{webhookUrl}}\",\n  \"events\": [\n    \"document.accepted\",\n    \"document.rejected\",\n    \"document.error\",\n    \"document.needs_review\",\n    \"document.voided\",\n    \"void.rejected\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('webhookId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar webhooks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar webhook",
+          "request": {
+            "description": "Usa webhookId, que solo existe si el registro respondió 201 con una webhookUrl https pública.",
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Api-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/{{webhookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "{{webhookId}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

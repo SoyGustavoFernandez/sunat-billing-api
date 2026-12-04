@@ -1,0 +1,426 @@
+# sunat-billing-api: ejemplos para la extensión REST Client de VS Code. Datos ficticios y ambiente SUNAT Beta.
+# 1. Completa platformKey, pfxBase64 y pfxPassword (el certificado debe declarar el mismo RUC que @ruc). 2. Pon en issueDate la fecha de hoy en Lima. 3. Ejecuta en orden.
+# Después de registrar el tenant, copia la apiKey de la respuesta en @apiKey. El resto de los id se encadena solo.
+# Cambia run en cada corrida para generar externalId nuevos. No guardes claves reales en este archivo.
+
+@baseUrl = http://localhost:5080
+@platformKey = REEMPLAZA_CON_TU_PLATFORM_KEY
+@apiKey = REEMPLAZA_CON_LA_API_KEY_DEL_TENANT
+@ruc = 20601234565
+@solUser = MODDATOS
+@solPassword = moddatos
+@pfxBase64 = REEMPLAZA_CON_TU_PFX_EN_BASE64
+@pfxPassword = REEMPLAZA_CON_LA_CLAVE_DEL_PFX
+@issueDate = 2026-12-03
+@dueDate = 2027-01-04
+@run = 001
+@invoiceSeries = F001
+@receiptSeries = B001
+# webhookUrl debe ser una URL https pública (puerto 443) que resuelva: la de ejemplo es ficticia y responde 400.
+# Cámbiala antes de ejecutar la sección Webhooks, porque eliminar depende del id que devuelve el registro.
+@webhookUrl = https://erp.ejemplo.com/hooks/sunat
+
+### ===== Salud =====
+
+### Proceso vivo
+# @name live
+GET {{baseUrl}}/health/live
+
+### Listo para recibir
+# @name ready
+GET {{baseUrl}}/health/ready
+
+### ===== Tenant y autenticación =====
+
+### Registrar tenant (la apiKey se muestra una sola vez)
+# @name registerTenant
+POST {{baseUrl}}/api/v1/tenants
+X-Platform-Key: {{platformKey}}
+Content-Type: application/json
+
+{
+  "ruc": "{{ruc}}",
+  "legalName": "BOTICA EJEMPLO S.A.C.",
+  "tradeName": "Botica Ejemplo",
+  "address": {
+    "ubigeo": "150101",
+    "department": "LIMA",
+    "province": "LIMA",
+    "district": "LIMA",
+    "urbanization": null,
+    "addressLine": "AV. EJEMPLO 123",
+    "establishmentCode": "0000"
+  },
+  "sol": {
+    "user": "{{solUser}}",
+    "password": "{{solPassword}}"
+  },
+  "certificate": {
+    "pfxBase64": "{{pfxBase64}}",
+    "password": "{{pfxPassword}}"
+  }
+}
+
+### Canjear la API key por un JWT
+# @name token
+POST {{baseUrl}}/api/v1/auth/token
+X-Api-Key: {{apiKey}}
+
+### Consultar el certificado activo y su vencimiento
+# @name certificateStatus
+GET {{baseUrl}}/api/v1/tenants/me/certificate
+X-Api-Key: {{apiKey}}
+
+### Actualizar certificado
+# @name certificate
+PUT {{baseUrl}}/api/v1/tenants/me/certificate
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "pfxBase64": "{{pfxBase64}}",
+  "password": "{{pfxPassword}}"
+}
+
+### Actualizar credenciales SOL
+# @name credentials
+PUT {{baseUrl}}/api/v1/tenants/me/credentials
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "user": "{{solUser}}",
+  "password": "{{solPassword}}"
+}
+
+### Rotar la API key (la anterior vence en 24 h y ya no puede volver a rotar)
+# @name rotate
+POST {{baseUrl}}/api/v1/tenants/me/api-keys/rotate
+X-Api-Key: {{apiKey}}
+
+### ===== Emisión =====
+
+### Factura (gravado y exonerado)
+# @name invoice
+POST {{baseUrl}}/api/v1/documents/invoices
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "venta-{{run}}-factura",
+  "documentType": "01",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "currency": "PEN",
+  "pricesIncludeIgv": true,
+  "customer": {
+    "documentType": "6",
+    "documentNumber": "20123456786",
+    "name": "CLIENTE EJEMPLO S.A.",
+    "address": "JR. PRUEBA 456, LIMA"
+  },
+  "paymentTerms": {
+    "type": "cash"
+  },
+  "lines": [
+    {
+      "code": "MED-001",
+      "description": "PARACETAMOL 500 MG TABLETA",
+      "unitCode": "NIU",
+      "quantity": 10,
+      "unitPrice": 0.5,
+      "taxType": "taxed"
+    },
+    {
+      "code": "MED-090",
+      "description": "MEDICAMENTO EXONERADO",
+      "unitCode": "NIU",
+      "quantity": 1,
+      "unitPrice": 20,
+      "taxType": "exempt"
+    }
+  ]
+}
+
+### Boleta sin cliente identificado
+# @name receipt
+POST {{baseUrl}}/api/v1/documents/invoices
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "venta-{{run}}-boleta",
+  "documentType": "03",
+  "series": "{{receiptSeries}}",
+  "issueDate": "{{issueDate}}",
+  "issueTime": "10:15:00",
+  "branch": {
+    "name": "Sucursal Miraflores",
+    "address": "AV. LARCO 500, MIRAFLORES"
+  },
+  "pricesIncludeIgv": true,
+  "lines": [
+    {
+      "description": "ALCOHOL 70 % 250 ML",
+      "quantity": 1,
+      "unitPrice": 4.5
+    }
+  ]
+}
+
+### Segunda factura (se usa para la comunicación de baja)
+# @name invoiceToVoid
+POST {{baseUrl}}/api/v1/documents/invoices
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "venta-{{run}}-factura-baja",
+  "documentType": "01",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "currency": "PEN",
+  "pricesIncludeIgv": true,
+  "customer": {
+    "documentType": "6",
+    "documentNumber": "20123456786",
+    "name": "CLIENTE EJEMPLO S.A.",
+    "address": "JR. PRUEBA 456, LIMA"
+  },
+  "paymentTerms": {
+    "type": "cash"
+  },
+  "lines": [
+    {
+      "code": "SRV-001",
+      "description": "APLICACION DE INYECTABLE",
+      "unitCode": "ZZ",
+      "quantity": 1,
+      "unitPrice": 15,
+      "taxType": "taxed"
+    }
+  ]
+}
+
+### ===== Notas =====
+
+### Nota de crédito (devolución por ítem)
+# @name creditNote
+POST {{baseUrl}}/api/v1/documents/credit-notes
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "devolucion-{{run}}",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "affectedDocument": {
+    "documentType": "01",
+    "series": "{{invoiceSeries}}",
+    "number": {{invoice.response.body.$.number}}
+  },
+  "reasonCode": "07",
+  "reason": "Devolución de 2 unidades",
+  "pricesIncludeIgv": true,
+  "lines": [
+    {
+      "code": "MED-001",
+      "description": "PARACETAMOL 500 MG TABLETA",
+      "unitCode": "NIU",
+      "quantity": 2,
+      "unitPrice": 0.5,
+      "taxType": "taxed"
+    }
+  ]
+}
+
+### Nota de débito (intereses por mora)
+# @name debitNote
+POST {{baseUrl}}/api/v1/documents/debit-notes
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "mora-{{run}}",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "affectedDocument": {
+    "documentType": "01",
+    "series": "{{invoiceSeries}}",
+    "number": {{invoice.response.body.$.number}}
+  },
+  "reasonCode": "01",
+  "reason": "Intereses por mora",
+  "pricesIncludeIgv": true,
+  "lines": [
+    {
+      "code": "MORA",
+      "description": "INTERES POR MORA",
+      "unitCode": "ZZ",
+      "quantity": 1,
+      "unitPrice": 11.8,
+      "taxType": "taxed"
+    }
+  ]
+}
+
+### Factura al crédito (para la nota motivo 13)
+# @name creditSale
+POST {{baseUrl}}/api/v1/documents/invoices
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "credito-{{run}}",
+  "documentType": "01",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "currency": "PEN",
+  "pricesIncludeIgv": true,
+  "customer": {
+    "documentType": "6",
+    "documentNumber": "20123456786",
+    "name": "CLIENTE EJEMPLO S.A."
+  },
+  "paymentTerms": {
+    "type": "credit",
+    "installments": [
+      {
+        "amount": 100,
+        "dueDate": "{{dueDate}}"
+      }
+    ]
+  },
+  "lines": [
+    {
+      "code": "MED-001",
+      "description": "PARACETAMOL 500 MG TABLETA",
+      "unitCode": "NIU",
+      "quantity": 200,
+      "unitPrice": 0.5,
+      "taxType": "taxed"
+    }
+  ]
+}
+
+### Nota de crédito motivo 13 (nuevas cuotas, sin líneas)
+# @name installmentNote
+POST {{baseUrl}}/api/v1/documents/credit-notes
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "cuotas-{{run}}",
+  "series": "{{invoiceSeries}}",
+  "issueDate": "{{issueDate}}",
+  "affectedDocument": {
+    "documentType": "01",
+    "series": "{{invoiceSeries}}",
+    "number": {{creditSale.response.body.$.number}}
+  },
+  "reasonCode": "13",
+  "reason": "Nuevo cronograma de cuotas",
+  "paymentTerms": {
+    "type": "credit",
+    "installments": [
+      {
+        "amount": 40,
+        "dueDate": "{{dueDate}}"
+      },
+      {
+        "amount": 60,
+        "dueDate": "{{dueDate}}"
+      }
+    ]
+  }
+}
+
+### ===== Anulación =====
+
+### Anular boleta (resumen diario) y factura (baja)
+# @name voided
+POST {{baseUrl}}/api/v1/documents/voided
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "externalId": "anulacion-{{run}}",
+  "documents": [
+    {
+      "documentId": "{{invoiceToVoid.response.body.$.id}}",
+      "reason": "ERROR EN EL RUC"
+    },
+    {
+      "documentId": "{{receipt.response.body.$.id}}",
+      "reason": "VENTA NO REALIZADA"
+    }
+  ]
+}
+
+### Consultar el lote de anulación
+# @name voidBatch
+GET {{baseUrl}}/api/v1/documents/voided/{{voided.response.body.$.batches[0].id}}
+X-Api-Key: {{apiKey}}
+
+### ===== Consultas y descargas =====
+
+### Consultar comprobante (con JWT)
+# @name getDocument
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}
+Authorization: Bearer {{token.response.body.$.accessToken}}
+
+### Descargar XML firmado
+# @name xml
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}/xml
+X-Api-Key: {{apiKey}}
+
+### Descargar CDR (ZIP)
+# @name cdr
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}/cdr
+X-Api-Key: {{apiKey}}
+
+### Descargar PDF A4 (por defecto)
+# @name pdf
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}/pdf
+X-Api-Key: {{apiKey}}
+
+### Descargar ticket de 80 mm
+# @name ticket80
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}/pdf?format=ticket80
+X-Api-Key: {{apiKey}}
+
+### Descargar ticket de 58 mm
+# @name ticket58
+GET {{baseUrl}}/api/v1/documents/{{invoice.response.body.$.id}}/pdf?format=ticket58
+X-Api-Key: {{apiKey}}
+
+### ===== Webhooks =====
+
+### Registrar webhook (el secret se muestra una sola vez)
+# Requiere en @webhookUrl una URL https pública; sin este paso no funcionan listar por id ni eliminar
+# @name createWebhook
+POST {{baseUrl}}/api/v1/webhooks
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "url": "{{webhookUrl}}",
+  "events": [
+    "document.accepted",
+    "document.rejected",
+    "document.error",
+    "document.needs_review",
+    "document.voided",
+    "void.rejected"
+  ]
+}
+
+### Listar webhooks
+# @name listWebhooks
+GET {{baseUrl}}/api/v1/webhooks
+X-Api-Key: {{apiKey}}
+
+### Eliminar webhook
+# @name deleteWebhook
+DELETE {{baseUrl}}/api/v1/webhooks/{{createWebhook.response.body.$.id}}
+X-Api-Key: {{apiKey}}

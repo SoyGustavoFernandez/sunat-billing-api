@@ -12,25 +12,9 @@
       {
          "name": "dotnet-format",
          "group": "pre-commit",
-         "command": "dotnet",
+         "command": "bash",
          "args": [
-            "format",
-            "SunatBilling.slnx",
-            "--include",
-            "${staged}"
-         ],
-         "include": [
-            "**/*.cs",
-            "**/*.csproj"
-         ]
-      },
-      {
-         "name": "re-stage",
-         "group": "pre-commit",
-         "command": "git",
-         "args": [
-            "add",
-            "${staged}"
+            ".husky/scripts/format-staged.sh"
          ]
       },
       {

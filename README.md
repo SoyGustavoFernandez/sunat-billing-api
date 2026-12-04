@@ -186,7 +186,7 @@ Usa `127.0.0.1` y no `localhost` en la cadena de conexión: SQL Server se public
 
 `docker compose up -d sqlserver` necesita igualmente el `.env` completo, porque Compose valida todo el archivo. La compilación instala los hooks de Husky.Net; si no los quieres, define `HUSKY=0`.
 
-El primer commit del repositorio pasa por los hooks con todos los archivos a la vez (formato, pruebas de arquitectura y escáner de secretos) y puede tardar unos minutos. No lo interrumpas; los siguientes son mucho más rápidos. El escáner revisa el árbol completo en segundos.
+El primer commit del repositorio pasa por los hooks con todos los archivos a la vez (formato, pruebas de arquitectura y escáner de secretos) y puede tardar unos minutos. No lo interrumpas; los siguientes son mucho más rápidos. El escáner revisa el árbol completo en segundos. Si un archivo de C# está añadido solo en parte, el hook no lo formatea: solo lo comprueba y detiene el commit si no cumple el formato.
 
 ## Primer uso
 

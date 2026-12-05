@@ -19,6 +19,8 @@ public sealed class TestTenant
 
     public static string Today => DateTime.UtcNow.AddHours(-5).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+    private static string RandomSecret() => RandomNumberGenerator.GetHexString(32);
+
     public static string NewRuc()
     {
         var body = "20" + Interlocked.Increment(ref _sequence).ToString("00000000", System.Globalization.CultureInfo.InvariantCulture);
@@ -48,8 +50,8 @@ public sealed class TestTenant
     public static async Task<TestTenant> CreateAsync(ApiFixture api)
     {
         var ruc = NewRuc();
-        var solPassword = "sol-" + Guid.NewGuid().ToString("N");
-        var pfxPassword = "pfx-" + Guid.NewGuid().ToString("N");
+        var solPassword = RandomSecret();
+        var pfxPassword = RandomSecret();
         var pfx = Pfx(ruc, pfxPassword);
         var client = api.Client();
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tenants")

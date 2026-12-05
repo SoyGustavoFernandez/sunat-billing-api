@@ -325,6 +325,12 @@ Tras cambiar código: `dotnet format`, `dotnet build`, `dotnet test`.
 | Docker Build Check | Construye las imágenes de la API y de DbUp, sin subirlas |
 
 - Usa los mismos scripts que los hooks locales: `.husky/scripts/detect-secrets.sh` y `.husky/scripts/validate-commit-msg.csx`.
+- `detect-secrets.sh` busca además las formas habituales de escribir un literal en un nombre de contraseña o secreto (`password`, `pwd`, `secret`, `clave`, `contraseña`, `pass`, `solPass` y parecidos): asignaciones, JSON, `.env`, `.http`, YAML, XML, cadenas de conexión, valores de respaldo con `??` y comandos como `dotnet user-secrets set`, `-Password` o `sqlcmd -P`. Es una ayuda por patrones, línea por línea, y no garantiza que no se escape un secreto:
+  - No detecta un valor pasado sin nombre (`new Credentials("usuario", "...")`), partido en varias líneas, guardado bajo un nombre neutro o de menos de 3 caracteres.
+  - Deja pasar los marcadores (`<...>`, `{{variable}}`, `${VARIABLE}`, `CLAVE_SOL_PRUEBAS`, `REEMPLAZA_...`, `tu-clave`), los códigos de error (`Tenant.Sol.Password.Required`), las claves de configuración de solo letras (`Sol:Password`), las cabeceras `X-...`, las rutas de archivos de secretos y unos pocos valores del repositorio, cada uno válido solo en su archivo. Un secreto real con una de esas formas también pasa.
+  - Puede marcar texto inocente. Si pasa, usa un marcador o genera el valor al ejecutar.
+- `.husky/scripts/test-detect-secrets.sh` planta casos en un repositorio temporal y comprueba cuáles se marcan. Ejecútalo si cambias el escáner; el job de gobernanza también lo ejecuta.
+- [.gitguardian.yaml](.gitguardian.yaml) configura la CLI `ggshield`: ignora las rutas que solo tienen datos sintéticos y la clave pública de SUNAT Beta. No cambia lo que revisa `detect-secrets.sh`, y no cuentes con que la integración de GitHub de GitGuardian lo lea: configura las exclusiones y cierra los incidentes en tu panel de GitGuardian.
 - El mensaje de cada commit es solo la línea de asunto: sin cuerpo ni `Co-Authored-By`. Si haces *squash merge* en GitHub, borra la descripción propuesta y deja un título con el mismo formato. Los commits de merge no se validan.
 - En una rama nueva o después de un force push se revisan los commits que no están en `main`; si es `main`, todo el historial.
 - Un secreto que borras en un commit posterior sigue en el historial y el job falla: revoca la clave y reescribe esos commits antes de integrarlos.

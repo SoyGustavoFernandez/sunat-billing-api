@@ -31,7 +31,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Self-test the secret scanner
+        run: bash .husky/scripts/test-detect-secrets.sh
+
       - name: Scan the whole tree for secrets
+        if: ${{ !cancelled() }}
         run: bash .husky/scripts/detect-secrets.sh "$(git hash-object -t tree /dev/null)" HEAD
 
       - name: Scan each new commit for secrets

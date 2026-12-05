@@ -208,7 +208,7 @@ El primer commit del repositorio pasa por los hooks con todos los archivos a la 
 
    No subas esos archivos al repositorio (`.gitignore` ya excluye `*.pfx` y `*.pem`).
 
-2. Registra el tenant con `X-Platform-Key`. En Beta, el usuario SOL es `MODDATOS` y la contraseña `moddatos` (credenciales públicas de pruebas). La respuesta muestra la `apiKey` una sola vez.
+2. Registra el tenant con `X-Platform-Key`. En Beta, el usuario SOL es `MODDATOS` y la contraseña `moddatos` (credenciales públicas de pruebas). Los ejemplos de Swagger, del `.http` y de Postman traen `CLAVE_SOL_PRUEBAS`: reemplázalo por esa contraseña antes de enviar. El registro no prueba la clave SOL contra SUNAT, así que un valor equivocado recién falla al emitir. La respuesta muestra la `apiKey` una sola vez.
 3. Emite con `X-Api-Key`, o canjea la clave por un JWT en `POST /api/v1/auth/token`.
 
 Tienes todas las llamadas listas en:

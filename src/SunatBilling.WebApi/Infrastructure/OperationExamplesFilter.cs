@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.OpenApi;
+using SunatBilling.Application.Features.Tenants;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace SunatBilling.WebApi.Infrastructure;
@@ -14,6 +15,11 @@ public sealed class OperationExamplesFilter : IOperationFilter
         if (body is not null && ApiExamples.Requests.TryGetValue(body, out var request))
         {
             SetExample(operation.RequestBody?.Content, "application/json", request);
+        }
+
+        if (body == typeof(RegisterTenantCommand) || body == typeof(UpdateCredentialsCommand))
+        {
+            operation.Description = ApiExamples.SolHint;
         }
 
         foreach (var response in context.ApiDescription.SupportedResponseTypes)

@@ -8,18 +8,21 @@ namespace SunatBilling.WebApi.Infrastructure;
 // Fictitious data shown by Swagger, a test sends every request example to the API
 public static class ApiExamples
 {
+    // Shown on the operations whose example carries the SOL placeholder
+    public const string SolHint = "CLAVE_SOL_PRUEBAS is a placeholder, replace it with the SOL secret of the user. The public SUNAT Beta value is in README.md, section \"Primer uso\".";
+
     public static readonly IReadOnlyDictionary<Type, string> Requests = new Dictionary<Type, string>
     {
         [typeof(RegisterTenantCommand)] = /*lang=json,strict*/ """
             {"ruc":"20601234565","legalName":"BOTICA EJEMPLO S.A.C.","tradeName":"Botica Ejemplo",
              "address":{"ubigeo":"150101","department":"LIMA","province":"LIMA","district":"LIMA","addressLine":"AV. EJEMPLO 123","establishmentCode":"0000"},
-             "sol":{"user":"MODDATOS","password":"moddatos"},
+             "sol":{"user":"MODDATOS","password":"CLAVE_SOL_PRUEBAS"},
              "certificate":{"pfxBase64":"BASE64_DEL_PFX","password":"CLAVE_DEL_PFX"},
              "consultationUrl":"https://botica.ejemplo.com/consulta"}
             """,
         [typeof(UpdateConsultationUrlCommand)] = /*lang=json,strict*/ """{"consultationUrl":"https://botica.ejemplo.com/consulta"}""",
         [typeof(UpdateCertificateCommand)] = /*lang=json,strict*/ """{"pfxBase64":"BASE64_DEL_PFX","password":"CLAVE_DEL_PFX"}""",
-        [typeof(UpdateCredentialsCommand)] = /*lang=json,strict*/ """{"user":"MODDATOS","password":"moddatos"}""",
+        [typeof(UpdateCredentialsCommand)] = /*lang=json,strict*/ """{"user":"MODDATOS","password":"CLAVE_SOL_PRUEBAS"}""",
         [typeof(IssueInvoiceCommand)] = /*lang=json,strict*/ """
             {"externalId":"venta-001","documentType":"01","series":"F001","issueDate":"2026-12-04","currency":"PEN","pricesIncludeIgv":true,
              "customer":{"documentType":"6","documentNumber":"20123456786","name":"CLIENTE EJEMPLO S.A."},

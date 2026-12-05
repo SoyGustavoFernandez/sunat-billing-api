@@ -1,0 +1,13 @@
+version: 2
+
+secret:
+  # Only paths with synthetic data: never add src/, .env files or any other production path
+  # Use "**/*", because a trailing "**" only covers the files directly inside the folder
+  ignored_paths:
+    - 'tests/**/*'
+    - 'docs/ejemplos/**/*'
+    - 'docs/evidencia/**/*'
+  ignored_matches:
+    # Public SUNAT Beta test value, quoted by README.md and docs/01-especificacion-sunat.md; this entry applies to every path
+    - name: Public SUNAT Beta SOL value
+      match: moddatos

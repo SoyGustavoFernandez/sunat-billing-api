@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -33,6 +34,20 @@ public class ApiSmokeTests(ApiSmokeTests.Factory factory) : IClassFixture<ApiSmo
         var document = await _client.GetStringAsync("/swagger/v1/swagger.json");
 
         document.Should().Contain("/api/v1/documents/invoices").And.Contain("X-Api-Key");
+    }
+
+    [Theory]
+    [InlineData("/api/v1/tenants", "post")]
+    [InlineData("/api/v1/tenants/me/credentials", "put")]
+    public async Task Swagger_SolExample_UsesPlaceholderAndPointsToReadme(string path, string method)
+    {
+        var document = JsonNode.Parse(await _client.GetStringAsync("/swagger/v1/swagger.json"))!;
+        var operation = document["paths"]![path]![method]!;
+        var example = operation["requestBody"]!["content"]!["application/json"]!["example"]!;
+        var sol = path == "/api/v1/tenants" ? example["sol"]! : example;
+
+        ((string)sol["password"]!).Should().Be("CLAVE_SOL_PRUEBAS");
+        ((string)operation["description"]!).Should().Contain("CLAVE_SOL_PRUEBAS").And.Contain("README.md");
     }
 
     public sealed class Factory : WebApplicationFactory<Program>

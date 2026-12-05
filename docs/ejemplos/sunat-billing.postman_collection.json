@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "sunat-billing-api",
-    "description": "Ejemplos con datos ficticios para SUNAT Beta. Completa platformKey, pfxBase64, pfxPassword e issueDate (hoy en Lima) y ejecuta en orden. El certificado debe declarar el mismo RUC que ruc. webhookUrl debe ser una URL https pública (puerto 443): la de ejemplo es ficticia y responde 400; cámbiala antes de la carpeta Webhooks, porque eliminar depende del id que devuelve el registro. No exportes la colección con claves reales.",
+    "description": "Ejemplos con datos ficticios para SUNAT Beta. Completa platformKey, solPassword (reemplaza CLAVE_SOL_PRUEBAS; el valor público de Beta está en \"Primer uso\" del README.md), pfxBase64, pfxPassword e issueDate (hoy en Lima) y ejecuta en orden. El certificado debe declarar el mismo RUC que ruc. webhookUrl debe ser una URL https pública (puerto 443): la de ejemplo es ficticia y responde 400; cámbiala antes de la carpeta Webhooks, porque eliminar depende del id que devuelve el registro. No exportes la colección con claves reales.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -27,7 +27,7 @@
     },
     {
       "key": "solPassword",
-      "value": "moddatos"
+      "value": "CLAVE_SOL_PRUEBAS"
     },
     {
       "key": "pfxBase64",

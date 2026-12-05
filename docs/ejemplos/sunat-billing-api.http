@@ -1,5 +1,5 @@
 # sunat-billing-api: ejemplos para la extensión REST Client de VS Code. Datos ficticios y ambiente SUNAT Beta.
-# 1. Completa platformKey, pfxBase64 y pfxPassword (el certificado debe declarar el mismo RUC que @ruc). 2. Pon en issueDate la fecha de hoy en Lima. 3. Ejecuta en orden.
+# 1. Completa platformKey, solPassword (reemplaza CLAVE_SOL_PRUEBAS; el valor público de Beta está en "Primer uso" del README.md), pfxBase64 y pfxPassword (el certificado debe declarar el mismo RUC que @ruc). 2. Pon en issueDate la fecha de hoy en Lima. 3. Ejecuta en orden.
 # Después de registrar el tenant, copia la apiKey de la respuesta en @apiKey. El resto de los id se encadena solo.
 # Cambia run en cada corrida para generar externalId nuevos. No guardes claves reales en este archivo.
 
@@ -8,7 +8,7 @@
 @apiKey = REEMPLAZA_CON_LA_API_KEY_DEL_TENANT
 @ruc = 20601234565
 @solUser = MODDATOS
-@solPassword = moddatos
+@solPassword = CLAVE_SOL_PRUEBAS
 @pfxBase64 = REEMPLAZA_CON_TU_PFX_EN_BASE64
 @pfxPassword = REEMPLAZA_CON_LA_CLAVE_DEL_PFX
 @issueDate = 2026-12-03
